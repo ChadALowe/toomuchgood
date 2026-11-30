@@ -1,7 +1,7 @@
 # Office Hog
 
 A low-poly, first-person office brawl for the web browser, with ragdoll physics.
-A pig sits at her two-monitor desk using her phone. A gorilla in a striped bobble hat works at the desk opposite.
+A pig sits at her two-monitor desk using her phone. A gorilla in a striped bobble hat works at the desk opposite, and a man in a grey puffer jacket works at a third desk with his shoes off underneath it. You can take the shoes and throw them.
 Throw things at them, or grab a weapon from the wall.
 
 ## Play
@@ -20,7 +20,7 @@ Everything is inside that one file.
 | P / M | Pause / mute |
 
 The pig gets up when you hit her, get close, or spend about 45 seconds in the office.
-The gorilla ignores you unless you hit him. Knock out the pig to win, plus the gorilla if he has joined in.
+The gorilla and the man ignore you unless you hit them. Knock out the pig to win, plus anyone else who has joined in.
 
 ## The Lab
 
@@ -44,6 +44,6 @@ npm run build
 ```
 
 To regenerate the models, install Blender's Python module (`pip install bpy`), then run
-`python3 blender/pig.py`, `python3 blender/gorilla.py` and `python3 blender/props.py`.
+`python3 blender/pig.py`, `python3 blender/gorilla.py`, `python3 blender/man.py` and `python3 blender/props.py`.
 The scripts overwrite the files in `models/`, including any edits made by hand in Blender.
-Add `--previews` to the pig or gorilla script to render pictures into `previews/`.
+Add `--previews` to a character script to render pictures into `previews/`.

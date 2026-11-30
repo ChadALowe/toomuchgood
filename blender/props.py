@@ -259,6 +259,18 @@ gold = chicken.copy(); gold.data = chicken.data.copy(); scene.collection.objects
 gold.data.materials.clear(); gold.data.materials.append(M["gold"])
 for p_ in gold.data.polygons: p_.material_index = 0
 
+# the man's shoes: brown leather with pale soles, toe towards -Y, centred on their middle
+leather = mat("leather", "7B3F1D", .45); lining = mat("lining", "241209", .9); crepe = mat("crepe", "E3CFA6", .9); lace = mat("lace", "1B100A", .8)
+for side, sx in (("shoe_l", 1), ("shoe_r", -1)):
+    parts = [loft("sole", [((0,.128,-.045),.052,.015), ((0,0,-.045),.062,.015), ((sx*.006,-.135,-.043),.048,.015)], crepe, 10),
+             loft("upper", [((0,.115,-.010),.049,.036), ((0,.040,-.008),.057,.038), ((0,-.040,-.015),.058,.030), ((sx*.006,-.125,-.022),.042,.019)], leather, 10),
+             loft("heelup", [((0,.075,-.01),.050,.052), ((0,.075,.040),.047,.050)], leather, 10),
+             loft("hole", [((0,.072,.036),.036,.039), ((0,.072,.043),.036,.039)], lining, 10),
+             loft("tongue", [((0,.030,.030),.030,.008), ((0,-.025,.012),.026,.006)], leather, 6)]
+    for k in range(3):
+        parts.append(box((0, .012-k*.022, .032-k*.009), (.056,.006,.006), lace))
+    make(side, parts)
+
 keep = [o for o in scene.collection.objects if o.type == 'MESH']
 bpy.context.view_layer.update()
 print("PROPS", len(keep), sum(len(p.vertices)-2 for o in keep for p in o.data.polygons))
