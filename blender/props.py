@@ -271,6 +271,54 @@ for side, sx in (("shoe_l", 1), ("shoe_r", -1)):
         parts.append(box((0, .012-k*.022, .032-k*.009), (.056,.006,.006), lace))
     make(side, parts)
 
+# ---- the second batch of weapons ----
+for k, v, r in [("ball","3B2A8C",.2), ("rubber","B3261E",.6), ("brolly","1F8A8A",.55), ("brolly2","F2C230",.55), ("chrome","D7DDE4",.2)]:
+    M[k] = mat(k, v, r)
+# bowling ball, centred
+make("bowling_ball", [flat((0,0,0),(.17,.17,.17),"ball")] +
+    [flat((x, -.155, z),(.026,.018,.026),"black") for x, z in ((-.035,.055),(.035,.055),(0,.0))] +
+    [box((0,0,0),(.346,.022,.022),"neon_p")])
+# boomerang: grip at the origin, two flat arms
+make("boomerang", [loft("arm1",[((0,0,-.04),.045,.016),((0,0,.20),.052,.018),((0,0,.34),.050,.018)],M["orange"],8),
+    loft("arm2",[((0,0,.33),.052,.018),((.18,0,.40),.046,.016),((.36,0,.40),.022,.012)],M["orange"],8),
+    flat((.015,0,.34),(.065,.020,.065),"orange"), box((0,0,.06),(.10,.040,.035),"blue"), box((.26,0,.40),(.035,.038,.095),"blue"),
+    box((0,0,.20),(.108,.040,.022),"white")])
+def plunger_parts(cup_z, up):
+    z = lambda d: cup_z + d*up
+    return [loft("cup",[((0,0,z(-.07)),.125,.125),((0,0,z(-.045)),.12,.12),((0,0,z(.02)),.085,.085),((0,0,z(.05)),.038,.038)],M["rubber"],12),
+            loft("lip",[((0,0,z(-.082)),.135,.135),((0,0,z(-.062)),.135,.135)],M["rubber"],12)]
+# plunger held by its handle, cup on top (open end upwards)
+make("plunger", [tube([((0,0,-.14),.022),((0,0,.34),.022)],"wood",8)] + plunger_parts(.38, -1))
+# the same plunger once stuck on a face: cup at the origin, handle pointing away
+make("plunger_stuck", plunger_parts(0, 1) + [tube([((0,0,.03),.022),((0,0,.50),.022)],"wood",8)])
+# fire extinguisher, centred
+make("extinguisher", [tube([((0,0,-.22),.095),((0,0,-.20),.11),((0,0,.12),.11),((0,0,.17),.07),((0,0,.19),.035)],"red",12),
+    box((0,0,.215),(.07,.06,.055),"black"), box((0,-.035,.265),(.035,.13,.018),"black"), box((0,-.03,.235),(.03,.10,.014),"iron"),
+    tube([((.03,0,.22),.016),((.14,0,.17),.016),((.16,0,.03),.016),((.13,-.05,-.05),.018)],"black",6),
+    tube([((.13,-.05,-.05),.022),((.10,-.14,-.07),.036)],"iron",8), box((0,-.108,-.03),(.12,.012,.13),"white"), box((0,-.116,-.02),(.08,.006,.022),"rubber")])
+# furled umbrella, held by its hooked handle, point upwards
+make("umbrella", [tube([((.07,0,-.12),.018),((.065,0,-.17),.018),((.035,0,-.19),.018),((0,0,-.17),.018),((0,0,-.10),.018),((0,0,.20),.012)],"wood_d",7),
+    loft("furl",[((0,0,.17),.030,.030),((0,0,.30),.072,.072),((0,0,.62),.050,.050),((0,0,.80),.012,.012)],M["brolly"],10),
+    tube([((0,0,.43),.067),((0,0,.47),.065)],"brolly2",10), tube([((0,0,.78),.011),((0,0,.88),.004)],"chrome",6)])
+# open canopy, centred on the shaft, dome facing +Z
+parts = []
+for k in range(10):
+    a0, a1 = k*math.tau/10, (k+1)*math.tau/10
+    rings = [(0,.17),(.30,.13),(.52,.05),(.62,-.05)]
+    for (r0,z0),(r1,z1) in zip(rings, rings[1:]):
+        bm = bmesh.new()
+        vs = [bm.verts.new((r*math.cos(a), r*math.sin(a), z)) for r, z, a in ((max(r0,.001),z0,a0),(r1,z1,a0),(r1,z1,a1),(max(r0,.001),z0,a1))]
+        bm.faces.new(vs); me = bpy.data.meshes.new("c"); bm.to_mesh(me); bm.free(); me.materials.append(M["brolly" if k%2 else "brolly2"])
+        o = bpy.data.objects.new("c", me); scene.collection.objects.link(o); parts.append(o)
+    parts.append(tube([((.62*math.cos(a0), .62*math.sin(a0), -.05),.007),((.65*math.cos(a0), .65*math.sin(a0), -.07),.007)],"chrome",5))
+parts += [tube([((0,0,-.55),.014),((0,0,.20),.012)],"wood_d",6), tube([((0,0,.17),.012),((0,0,.25),.004)],"chrome",6)]
+make("umbrella_open", parts)
+# horseshoe magnet: grip at the origin, poles upwards
+arc = [((math.cos(a)*.13, 0, .14 + math.sin(a)*.13), .05) for a in [math.pi + i*math.pi/8 for i in range(9)]]
+make("magnet", [tube(arc,"rubber",10), tube([((-.13,0,.14),.05),((-.13,0,.31),.05)],"rubber",10), tube([((.13,0,.14),.05),((.13,0,.31),.05)],"rubber",10),
+    tube([((-.13,0,.30),.052),((-.13,0,.40),.052)],"chrome",10), tube([((.13,0,.30),.052),((.13,0,.40),.052)],"chrome",10),
+    tube([((0,0,-.10),.032),((0,0,.02),.032)],"black",8)])
+
 keep = [o for o in scene.collection.objects if o.type == 'MESH']
 bpy.context.view_layer.update()
 print("PROPS", len(keep), sum(len(p.vertices)-2 for o in keep for p in o.data.polygons))

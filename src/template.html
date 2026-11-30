@@ -29,6 +29,7 @@
   #msg { top:17%; font-size:clamp(24px, 4.5vw, 44px); font-weight:900; transition:opacity .25s; opacity:0; }
   #power { display:none; position:fixed; left:50%; top:calc(50% + 50px); width:120px; margin-left:-60px; height:8px; background:#0008; border-radius:4px; overflow:hidden; }
   #powerfill { display:block; height:100%; background:#ffd93b; }
+  #ice { position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(transparent 20%, #bdebff); }
   #flash { position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(transparent 35%, #e0243a); }
   #panel { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#12151b88; }
   #panel[hidden] { display:none; }
@@ -45,6 +46,7 @@
 <body>
 <div id="view"></div>
 <div id="flash"></div>
+<div id="ice"></div>
 <div class="bar" style="left:16px"><div class="t"><span>You</span><span id="youhp">100</span></div><div class="track"><i id="youbar" style="background:#4aa8ff"></i></div></div>
 <div class="bar" style="right:16px"><div class="t"><span>The Pig</span><span id="pighp">100</span></div><div class="track"><i id="pigbar" style="background:#ff7f97"></i></div></div>
 <div class="bar" id="apebox" style="right:16px; top:60px"><div class="t"><span>The Gorilla</span><span id="apehp">140</span></div><div class="track"><i id="apebar" style="background:#f28a24"></i></div></div>
@@ -58,12 +60,13 @@
 <div id="held" class="line"></div>
 <div id="panel"><div class="card">
   <h1 id="title">Office Hog</h1>
-  <p>Grab something from the table or the weapon wall. Knock the pig out before you get knocked out. Hit the gorilla or the man and they join in, so you'll need to beat them too. <b>Explore the Lab through the door: there are 16 secrets to find.</b></p>
+  <p>Grab something from the table or the weapon wall. Knock the pig out before you get knocked out. Hit the gorilla or the man and they join in, so you'll need to beat them too. <b>Explore the Lab through the door: there are 26 secrets to find.</b></p>
   <table>
     <tr><td>W A S D</td><td>Move (Shift to run)</td></tr>
     <tr><td>Mouse</td><td>Look (or drag, or arrow keys)</td></tr>
     <tr><td>E</td><td>Pick up what you're looking at</td></tr>
     <tr><td>Click / Space</td><td>Swing, or hold and release to throw</td></tr>
+    <tr><td>Right-click / F</td><td>Hold and release to throw <b>anything</b></td></tr>
     <tr><td>Q</td><td>Put item back</td></tr>
     <tr><td>J or Tab</td><td>Discovery journal</td></tr>
     <tr><td>P / M</td><td>Pause / mute</td></tr>

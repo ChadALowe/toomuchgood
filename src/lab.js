@@ -20,6 +20,16 @@ export const DISCOVERIES = [
   ['pie', 'Just desserts', 'A classic from the comedy bakery.'],
   ['peace', 'Peace offering', 'Someone in a bobble hat might be hungry.'],
   ['moon', 'One small step', 'There is a button you really should not press.'],
+  ['strike', 'Strike!', 'All three pins, one very heavy ball.'],
+  ['catch', 'Nice catch', 'What goes around comes around. Be ready.'],
+  ['plunger', 'Unblocked', 'Something from the bathroom would love to meet a face.'],
+  ['rocket', 'Lift off', 'Safety equipment should never be thrown.'],
+  ['skate', 'Skating rink', 'Get someone to run where you have been spraying.'],
+  ['block', 'Brolly good', 'Rainy day gear stops more than rain.'],
+  ['magnetic', 'Magnetic personality', 'Some things find you very attractive.'],
+  ['metal', 'Metal storm', 'Let the metal go through someone to get there.'],
+  ['misfire', 'Handle with care', 'What happens if you throw a gadget?'],
+  ['backfire', 'Too close for comfort', 'Do not stand so near your own mistakes.'],
 ];
 
 export const GADGETS = {
@@ -50,6 +60,17 @@ export function createLab(g) {
   const store = key => { try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch (e) { return new Set(); } };
   const save = (key, set) => { try { localStorage.setItem(key, JSON.stringify([...set])); } catch (e) { /* private mode: keep for this visit */ } };
   const found = store('officehog-found'), tried = store('officehog-tried');
+  // once earned, the golden chicken stays, even when more discoveries are added
+  let goldKept = false;
+  const keepGold = () => { goldKept = true; try { localStorage.setItem('officehog-gold', '1'); } catch (e) { /* this visit only */ } };
+  try {
+    goldKept = localStorage.getItem('officehog-gold') === '1';
+    if (!localStorage.getItem('officehog-v2')) { // first visit since there were only sixteen
+      if (DISCOVERIES.slice(0, 16).every(d => found.has(d[0]))) keepGold();
+      localStorage.setItem('officehog-v2', '1');
+    }
+  } catch (e) { /* private mode */ }
+  const complete = () => goldKept || found.size === DISCOVERIES.length;
   let toastT = 0;
   function discover(id) {
     if (found.has(id)) return;
@@ -58,7 +79,7 @@ export function createLab(g) {
     document.getElementById('toast').innerHTML = `<b>NEW DISCOVERY ${found.size}/${DISCOVERIES.length}</b><span>${d[1]}</span>`;
     document.getElementById('toast').classList.add('on'); toastT = 3.2;
     [784, 988, 1319].forEach((f, i) => g.tone(f, f, .18, 'triangle', .14, i*.09));
-    if (found.size === DISCOVERIES.length) setTimeout(() => g.say('Something golden appeared in the Lab…'), 1500);
+    if (found.size === DISCOVERIES.length && !goldKept) { keepGold(); setTimeout(() => g.say('Something golden appeared in the Lab…'), 1500); }
   }
   function journal() {
     document.getElementById('count').textContent = `${found.size} of ${DISCOVERIES.length} found`;
@@ -528,8 +549,7 @@ export function createLab(g) {
       const t = temps[i]; t.life -= dt;
       if (t.life <= 0) { scene.remove(t.mesh); temps.splice(i, 1); } else t.update(t.mesh, t.life/t.max, dt);
     }
-    const complete = found.size === DISCOVERIES.length;
-    if (golden) golden.obj.visible = complete && golden.state !== 'gone';
+    if (golden) golden.obj.visible = complete() && golden.state !== 'gone';
     if (golden && golden.state === 'home') golden.obj.rotation.y += dt;
   }
 
@@ -542,6 +562,6 @@ export function createLab(g) {
   }
 
   return { attach: game => { g.game = game; }, found, discover, journal, label, markTried, press, release, impact, landed, tick, act, update, reset, resetFoe, rouse,
-    lookingAtButton, pressButton, removeIce, setGolden: it => { golden = it; }, complete: () => found.size === DISCOVERIES.length,
+    lookingAtButton, pressButton, removeIce, setGolden: it => { golden = it; }, complete, shrink, freeze, floatAway,
     moon: () => moon > 0 };
 }
