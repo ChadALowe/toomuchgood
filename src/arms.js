@@ -54,17 +54,18 @@ export function createArms(g) {
   const foamGeo = new THREE.IcosahedronGeometry(1, 1);
   const foamMat = new THREE.MeshStandardMaterial({ color: 0xf6fbff, roughness: .9, flatShading: true });
   const blob = (pos, s) => { const m = new THREE.Mesh(foamGeo, foamMat); m.position.copy(pos); m.scale.setScalar(s); scene.add(m); return m; };
-  function addPatch(x, z) {
+  const wetMat = new THREE.MeshStandardMaterial({ color: 0x7ac7f2, roughness: .08, transparent: true, opacity: .62 });
+  function addPatch(x, z, mat = foamMat, life = 14) {
     x = clamp(x, -4.7, 4.7); z = clamp(z, -4.2, 11.3);
     const near = patches.find(p => Math.hypot(p.x - x, p.z - z) < .45);
-    if (near) { near.t = 14; return; }
+    if (near) { near.t = Math.max(near.t, life); return; }
     if (patches.length > 40) { const old = patches.shift(); scene.remove(old.group); }
     const group = new THREE.Group(); group.position.set(x, 0, z); scene.add(group);
     for (let i = 0; i < 7; i++) {
-      const m = new THREE.Mesh(foamGeo, foamMat);
-      m.position.set(rand(-.32, .32), .012, rand(-.32, .32)); m.scale.set(rand(.12, .24), rand(.03, .06), rand(.12, .24)); m.receiveShadow = true; group.add(m);
+      const m = new THREE.Mesh(foamGeo, mat);
+      m.position.set(rand(-.32, .32), .012, rand(-.32, .32)); m.scale.set(rand(.12, .24), mat === wetMat ? .006 : rand(.03, .06), rand(.12, .24)); m.receiveShadow = true; group.add(m);
     }
-    patches.push({ x, z, t: 14, group });
+    patches.push({ x, z, t: life, group });
   }
   function spray(from, dir, n) {
     for (let i = 0; i < n; i++) {
@@ -196,6 +197,7 @@ export function createArms(g) {
     for (let i = 0; i < 4; i++) g.spark(at.clone().add(V(rand(-.4, .4), rand(-.2, .4), rand(-.4, .4))));
     if (kind === 'blower') { g.say('It\'s going haywire!'); lab.discover('misfire'); startRocket(it, V(rand(-1, 1), .4, rand(-1, 1)).normalize(), 'blower'); return; }
     const R = 2.4;
+    if (kind === 'gravity') g.blast(at, 1.8);
     ring(at, R, { shrink: 0xc76bff, freeze: 0x8fe0ff, balloon: 0xff8fc0, gravity: 0xffa040 }[kind]);
     let caught = 0;
     for (const f of foes) {
@@ -516,6 +518,6 @@ export function createArms(g) {
     for (const f of foes) f.tripCool = 0;
   }
 
-  return { attach: game => { g.game = game; }, press, release, roll, launch, hit, surface, orient, update, reset, blocks, tryCatch, catchable, eye, speed, stunned, tint, shielding, fx,
+  return { puddle: (x, z, life) => addPatch(x, z, wetMat, life), attach: game => { g.game = game; }, press, release, roll, launch, hit, surface, orient, update, reset, blocks, tryCatch, catchable, eye, speed, stunned, tint, shielding, fx,
     patches: () => patches.length, live: () => live.map(l => l.kind), fields: () => fields.length };
 }

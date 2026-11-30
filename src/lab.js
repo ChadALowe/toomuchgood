@@ -30,6 +30,9 @@ export const DISCOVERIES = [
   ['metal', 'Metal storm', 'Let the metal go through someone to get there.'],
   ['misfire', 'Handle with care', 'What happens if you throw a gadget?'],
   ['backfire', 'Too close for comfort', 'Do not stand so near your own mistakes.'],
+  ['bodyslam', 'Human bowling', 'Pick up whoever is down. Aim at whoever is not.'],
+  ['window', 'Fresh air', 'It was a bit stuffy in the office.'],
+  ['redecorate', 'Redecorating', 'Break ten things before the day is out.'],
 ];
 
 export const GADGETS = {
@@ -50,7 +53,7 @@ export const SPECIALS = {
 
 const FREE = ['chase', 'attack', 'charge', 'return', 'dance', 'panic', 'blind', 'eat', 'gloat']; // on their feet
 export const SEATED = ['sit', 'notice', 'standup'];
-export const LIMP = ['ragdoll', 'float', 'grabbed', 'ko'];
+export const LIMP = ['ragdoll', 'float', 'grabbed', 'carried', 'ko'];
 
 export function createLab(g) {
   const { scene, V, clamp, rand, player, foes, pig, ape, camera } = g;
@@ -370,7 +373,7 @@ export function createLab(g) {
     f.body.scale = f.scale; f.doll.scale = f.scale;
     if (f.state !== 'frozen') removeIce(f);
     if (f.state !== 'float') removeBalloons(f);
-    if (f.state !== 'float' && f.state !== 'grabbed') f.doll.pins = null;
+    if (!['float', 'grabbed', 'carried'].includes(f.state)) f.doll.pins = null;
     if (f.state !== 'blind' && f.cream) { scene.remove(f.cream); f.cream = null; }
     if (f.state !== 'eat' && f.snack) { scene.remove(f.snack); f.snack = null; }
     if (disco && f.hp > 0 && f.pose && f.state !== 'dance' && (FREE.includes(f.state) || f.state === 'sit')
@@ -562,6 +565,6 @@ export function createLab(g) {
   }
 
   return { attach: game => { g.game = game; }, found, discover, journal, label, markTried, press, release, impact, landed, tick, act, update, reset, resetFoe, rouse,
-    lookingAtButton, pressButton, removeIce, setGolden: it => { golden = it; }, complete, shrink, freeze, floatAway,
+    lookingAtButton, pressButton, removeIce, setGolden: it => { golden = it; }, complete, shrink, freeze, floatAway, disco: () => !!disco,
     moon: () => moon > 0 };
 }

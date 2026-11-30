@@ -29,6 +29,16 @@
   #msg { top:17%; font-size:clamp(24px, 4.5vw, 44px); font-weight:900; transition:opacity .25s; opacity:0; }
   #power { display:none; position:fixed; left:50%; top:calc(50% + 50px); width:120px; margin-left:-60px; height:8px; background:#0008; border-radius:4px; overflow:hidden; }
   #powerfill { display:block; height:100%; background:#ffd93b; }
+  .row { display:flex; gap:8px; justify-content:center; } #panel .card { padding-top:16px; padding-bottom:14px; } #panel td { padding:1px 8px; } #panel table { margin-bottom:12px; }
+  #bill { position:fixed; left:16px; top:82px; font-size:13px; color:#ffd93b; text-shadow:0 1px 3px #000; pointer-events:none; }
+  #grip { display:none; position:fixed; left:50%; bottom:40px; width:160px; margin-left:-80px; height:8px; background:#0008; border-radius:4px; overflow:hidden; pointer-events:none; }
+  #gripfill { display:block; height:100%; background:#ff9d3b; }
+  .letterbox { position:fixed; left:0; right:0; height:var(--bars, 0); background:#000; pointer-events:none; }
+  #settings { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#12151bcc; }
+  #settings[hidden] { display:none; }
+  #settings label { display:flex; justify-content:space-between; align-items:center; gap:14px; margin:12px 0; font-weight:700; text-align:left; }
+  #settings input[type=range] { width:170px; accent-color:#2f8a4c; } #settings input[type=checkbox] { width:20px; height:20px; accent-color:#2f8a4c; }
+  #tally { margin:0 0 10px; font-weight:800; } #tally:empty { display:none; }
   #ice { position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(transparent 20%, #bdebff); }
   #flash { position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(transparent 35%, #e0243a); }
   #panel { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#12151b88; }
@@ -47,6 +57,9 @@
 <div id="view"></div>
 <div id="flash"></div>
 <div id="ice"></div>
+<div class="letterbox" style="top:0"></div><div class="letterbox" style="bottom:0"></div>
+<div id="bill"></div>
+<div id="grip"><i id="gripfill"></i></div>
 <div class="bar" style="left:16px"><div class="t"><span>You</span><span id="youhp">100</span></div><div class="track"><i id="youbar" style="background:#4aa8ff"></i></div></div>
 <div class="bar" style="right:16px"><div class="t"><span>The Pig</span><span id="pighp">100</span></div><div class="track"><i id="pigbar" style="background:#ff7f97"></i></div></div>
 <div class="bar" id="apebox" style="right:16px; top:60px"><div class="t"><span>The Gorilla</span><span id="apehp">140</span></div><div class="track"><i id="apebar" style="background:#f28a24"></i></div></div>
@@ -60,20 +73,29 @@
 <div id="held" class="line"></div>
 <div id="panel"><div class="card">
   <h1 id="title">Office Hog</h1>
-  <p>Grab something from the table or the weapon wall. Knock the pig out before you get knocked out. Hit the gorilla or the man and they join in, so you'll need to beat them too. <b>Explore the Lab through the door: there are 26 secrets to find.</b></p>
+  <p>Grab something from the table or the weapon wall. Knock the pig out before you get knocked out. Hit the gorilla or the man and they join in, so you'll need to beat them too. <b>Explore the Lab through the door: there are 29 secrets to find.</b> The office breaks, too.</p>
+  <p id="tally"></p>
   <table>
     <tr><td>W A S D</td><td>Move (Shift to run)</td></tr>
     <tr><td>Mouse</td><td>Look (or drag, or arrow keys)</td></tr>
-    <tr><td>E</td><td>Pick up what you're looking at</td></tr>
+    <tr><td>E</td><td>Pick up an item, or grab anyone who's down</td></tr>
     <tr><td>Click / Space</td><td>Swing, or hold and release to throw</td></tr>
     <tr><td>Right-click / F</td><td>Hold and release to throw <b>anything</b></td></tr>
     <tr><td>Q</td><td>Put item back</td></tr>
     <tr><td>J or Tab</td><td>Discovery journal</td></tr>
     <tr><td>P / M</td><td>Pause / mute</td></tr>
   </table>
-  <button id="play" disabled>Loading</button><br>
-  <button id="openJournal" class="alt">Discovery journal</button>
+  <button id="play" disabled>Loading</button>
+  <div class="row"><button id="openJournal" class="alt">Discovery journal</button><button id="openSettings" class="alt">Settings</button></div>
   <p style="font-size:12px;margin:12px 0 0;opacity:.7">Needs a keyboard and mouse.</p>
+</div></div>
+<div id="settings" hidden><div class="card"><h1>Settings</h1>
+  <label>Look speed <input type="range" data-set="sensitivity" min="0.3" max="2.5" step="0.05"></label>
+  <label>Music <input type="range" data-set="music" min="0" max="1" step="0.05"></label>
+  <label>Sound effects <input type="range" data-set="effects" min="0" max="1" step="0.05"></label>
+  <label>Slow-motion knockouts <input type="checkbox" data-set="slowmo"></label>
+  <label>Screen shake <input type="checkbox" data-set="shake"></label>
+  <button id="closeSettings">Back</button><br><button id="defaults" class="alt">Reset to normal</button>
 </div></div>
 <div id="journal" hidden><div class="card"><h1>Discovery journal</h1><p id="count"></p><ul id="list"></ul><button id="closeJournal">Back</button></div></div>
 <script>/*BUNDLE*/</script>

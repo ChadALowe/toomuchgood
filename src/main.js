@@ -3,8 +3,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { NAMES, makePose, blendPose, Ragdoll, PigBody, PIG_RIG, APE_RIG } from './pig.js';
 import { createLab, GADGETS, SPECIALS, SEATED, LIMP, DISCOVERIES } from './lab.js';
 import { createArms, EXTRA_MELEE, TOOLS, THROWN } from './arms.js';
+import { createOffice } from './office.js';
+import { createGrab } from './grab.js';
+import { createFeel, DEFAULTS } from './feel.js';
 const G = { value: 1 }; // gravity multiplier
-let lab, arms;
+let lab, arms, office, grab;
+const feel = createFeel();
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
@@ -19,7 +23,7 @@ function tone(f0, f1, dur, type = 'square', vol = .15, delay = 0) {
   const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(f1, 20), t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+  o.connect(g).connect(feel.out()); o.start(t); o.stop(t + dur);
 }
 function noise(dur, freq, vol = .25) {
   if (!ac || muted) return;
@@ -27,7 +31,7 @@ function noise(dur, freq, vol = .25) {
   for (let i = 0; i < n; i++) d[i] = (Math.random()*2 - 1) * (1 - i/n);
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
-  s.connect(f).connect(g).connect(ac.destination); s.start();
+  s.connect(f).connect(g).connect(feel.out()); s.start();
 }
 const SFX = {
   oink: () => { tone(230, 120, .13, 'sawtooth', .2); tone(260, 130, .18, 'sawtooth', .2, .17); },
@@ -91,30 +95,32 @@ function prop(name, x = 0, y = 0, z = 0, yaw = 0, parent = scene) {
 
 // ---------- the office ----------
 prop('room');
+const smashable = { monitor: [], keyboard: [], plant: [], mug: [] };
+const keep = (kind, o) => smashable[kind].push(o);
 prop('desk', -1.2, 0, -2.2, -Math.PI/2);
-prop('monitor_a', -1.04, .772, -1.80, -1.98);
-prop('monitor_b', -1.04, .772, -2.60, -1.16);
-prop('keyboard', -1.43, .773, -2.2, -Math.PI/2);
+keep('monitor', prop('monitor_a', -1.04, .772, -1.80, -1.98));
+keep('monitor', prop('monitor_b', -1.04, .772, -2.60, -1.16));
+keep('keyboard', prop('keyboard', -1.43, .773, -2.2, -Math.PI/2));
 prop('mouse', -1.43, .773, -1.85, -Math.PI/2);
 prop('desk', 1.5, 0, -1.8, Math.PI/2);
-prop('monitor_a', 1.34, .772, -2.28, 1.20);
-prop('monitor_b', 1.30, .772, -1.30, 1.95);
-prop('keyboard', 1.74, .773, -1.80, Math.PI/2);
+keep('monitor', prop('monitor_a', 1.34, .772, -2.28, 1.20));
+keep('monitor', prop('monitor_b', 1.30, .772, -1.30, 1.95));
+keep('keyboard', prop('keyboard', 1.74, .773, -1.80, Math.PI/2));
 prop('mouse', 1.74, .773, -2.16, Math.PI/2);
 prop('banana', 1.62, .79, -1.24, .6);
 prop('desk', -2.4, 0, 2.95, Math.PI/2);
-prop('monitor_a', -2.58, .772, 2.58, 1.40);
-prop('keyboard', -2.16, .773, 2.95, Math.PI/2);
+keep('monitor', prop('monitor_a', -2.58, .772, 2.58, 1.40));
+keep('keyboard', prop('keyboard', -2.16, .773, 2.95, Math.PI/2));
 prop('mouse', -2.16, .773, 2.59, Math.PI/2);
-prop('mug', -2.42, .838, 3.58, 2.5);
+keep('mug', prop('mug', -2.42, .838, 3.58, 2.5));
 prop('rack', -4.94, 0, .7, Math.PI/2);
 prop('table', 4.2, 0, .5, -Math.PI/2);
-prop('cabinet', 4.55, 0, -3.9, 0);
+const cabinetObj = prop('cabinet', 4.55, 0, -3.9, 0);
 prop('armchair', 2.2, 0, -3.95, 0);
-prop('cooler', -4.55, 0, -4.1, .5);
-prop('clock', 0, 2.35, -4.49, 0);
-prop('plant', -.6, .15, -4.2, 0);
-prop('plant', 4.55, 1.38, -3.9, 1);
+const coolerObj = prop('cooler', -4.55, 0, -4.1, .5);
+const clockObj = prop('clock', 0, 2.35, -4.49, 0);
+keep('plant', prop('plant', -.6, .15, -4.2, 0));
+keep('plant', prop('plant', 4.55, 1.38, -3.9, 1));
 
 prop('lab');
 for (const [c, z] of [[0xff5cc8, 6.4], [0x58c8ff, 9.6]]) { const l = new THREE.PointLight(c, 5, 9, 1.5); l.position.set(0, 2.7, z); scene.add(l); }
@@ -146,6 +152,7 @@ const BOXES = [ // x0, x1, z0, z1, height
   [-2.83, -1.97, 2.0, 3.9, .775],                                       // the man's desk
   [-5.1, 2.5, 4.48, 4.66, 3.3], [4.3, 5.1, 4.48, 4.66, 3.3],            // wall between the rooms
   [4.07, 4.73, 5.35, 7.05, .75], [1.97, 2.63, 8.15, 9.85, .75],         // new weapon tables
+  [4.36, 4.84, 10.76, 11.24, .16], [-4.84, -4.36, 10.46, 10.94, .16], [-4.84, -4.36, 4.76, 5.24, .16], // jar stands
   ...[-3.6, -2.0, -.4, 1.2, 2.8].map(x => [x - .29, x + .29, 10.62, 11.2, .9]),
   [4.12, 4.68, 7.72, 8.28, .9], [4.12, 4.68, 9.72, 10.28, .9],
   [-4.73, -4.07, 5.65, 7.35, .75], [-4.73, -4.07, 8.05, 9.75, .75], [-.07, .47, 7.73, 8.27, .93],
@@ -442,14 +449,17 @@ function hurtPig(pig, dmg, knock, point, dir, force) {
   spark(point); game.hitMark = .18;
   const impulse = dir.clone().normalize().multiplyScalar(force);
   if (pig.hp <= 0) {
+    feel.impact(.12); feel.slowmo(1.6);
     const wasSitting = SEATED.includes(pig.state);
     if (!down) knockdown(pig, point, impulse.multiplyScalar(1.4)); else pig.doll.push(point, impulse, .6);
     if (wasSitting) { pig.chairVel.set(Math.sin(pig.homeYaw)*-2.2, 0, 0); pig.chairHit = true; }
     setPig(pig, 'ko'); pig.halo.visible = true; checkWin(); return true;
   }
   if (down) { pig.doll.push(point, impulse, .5); return true; }
+  if (dmg >= 12) feel.impact(.075);
   pig.poise += knock / pig.toughness * (pig.armour > 0 ? .35 : 1);
   const atDesk = SEATED.includes(pig.state);
+  if (atDesk || pig.poise >= 1) feel.impact(.06);
   if (atDesk) knockOffChair(pig, point, impulse, force);
   else if (pig.poise >= 1) knockdown(pig, point, impulse);
   else {
@@ -594,7 +604,7 @@ function updatePig(pig, dt) {
       if (u >= 1) { setPig(pig, pig.angry ? 'chase' : 'return'); pig.cooldown = .55; pig.armour = 2.2; pig.cry(); }
       break;
     }
-    case 'ko':
+    case 'ko': case 'carried':
       pig.doll.step(dt, world); pig.pose = pig.doll.pos;
       break;
     case 'gloat': {
@@ -671,6 +681,7 @@ function updatePhone(pig, dt, J) {
     thrownPhone.vel.y -= 9*G.value*dt; phoneObj.position.addScaledVector(thrownPhone.vel, dt);
     phoneObj.rotation.x += 14*dt; phoneObj.rotation.z += 9*dt;
     const p = phoneObj.position;
+    if (office.strike(p, .08, thrownPhone.vel.length(), thrownPhone.vel)) thrownPhone.vel.multiplyScalar(.5);
     if (!thrownPhone.hit && Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < .38 && p.y < 1.9 && p.y > .4) {
       thrownPhone.hit = true; hurtPlayer(8, thrownPhone.vel.clone().setY(0).normalize(), 2); SFX.thud(); thrownPhone.vel.multiplyScalar(-.2);
     }
@@ -694,6 +705,7 @@ function updateChair(pig, dt) {
   const intended = chair.position.clone(); world.walk(chair.position, .34);
   if (intended.distanceTo(chair.position) > .02) pig.chairVel.multiplyScalar(.2);
   chair.rotation.y += dt*pig.chairVel.length()*.9;
+  office.strike(V(chair.position.x, .75, chair.position.z), .34, pig.chairVel.length(), pig.chairVel);
   pig.chairVel.multiplyScalar(Math.exp(-1.1*dt));
   if (!pig.chairHit && pig.chairVel.length() > 1.5 && Math.hypot(chair.position.x - player.pos.x, chair.position.z - player.pos.z) < .62) {
     pig.chairHit = true; hurtPlayer(12, pig.chairVel.clone().normalize(), 4); SFX.thud(); pig.chairVel.multiplyScalar(.2);
@@ -723,7 +735,7 @@ const fist = new THREE.Group();
 }
 hand.add(fist);
 function hold(it) {
-  lab.release(); arms.release(); player.charge = -1; player.swing = 0;
+  grab.setDown(); lab.release(); arms.release(); player.charge = -1; player.swing = 0;
   if (player.held) resetItem(player.held);
   player.held = it; it.state = 'held';
   hand.add(it.obj); it.obj.visible = true; it.cling = null; it.pulledBy = null; it.obj.position.set(0,0,0); it.obj.rotation.set(0, it.melee ? Math.PI/2 : .3, 0);
@@ -754,11 +766,19 @@ function lookedAt() {
   }
   return best;
 }
-function interact() { if (arms.stunned() || arms.tryCatch()) return; if (lab.lookingAtButton()) return lab.pressButton(); const it = lookedAt(); if (it) hold(it); }
-function drop() { lab.release(); arms.release(); player.charge = -1; if (player.held) { resetItem(player.held); player.held = null; } }
+function interact() {
+  if (arms.stunned() || arms.tryCatch()) return;
+  if (grab.held()) { player.charge = -1; return grab.setDown(); }
+  if (lab.lookingAtButton()) return lab.pressButton();
+  const body = grab.target();
+  if (body) return grab.take(body);
+  const it = lookedAt(); if (it) hold(it);
+}
+function drop() { grab.setDown(); lab.release(); arms.release(); player.charge = -1; if (player.held) { resetItem(player.held); player.held = null; } }
 
 function actionDown() {
   if (game.mode !== 'play' || arms.stunned() || arms.tryCatch()) return;
+  if (grab.held()) { if (player.charge < 0) { player.charge = 0; player.chargeKind = 'body'; } return; }
   if (!player.held) return interact();
   if (lab.lookingAtButton()) return lab.pressButton();
   if (player.charge >= 0) return; // already winding up a throw
@@ -773,18 +793,22 @@ function actionUp() {
   lab.release(); arms.release();
   if (player.charge < 0 || player.chargeKind === 'toss') return;
   const power = clamp(player.charge/.7, 0, 1), it = player.held; player.charge = -1;
+  if (player.chargeKind === 'body') return grab.hurl(power);
   if (!it) return;
   if (player.chargeKind === 'roll') { player.held = null; arms.roll(it, power); }
   else if (!it.melee && !it.gadget && !it.tool) throwHeld(power);
 }
 // right-click or F throws whatever you're holding
 function throwDown() {
-  if (game.mode !== 'play' || !player.held || arms.stunned() || player.charge >= 0) return;
-  lab.release(); arms.release(); player.swing = 0; player.charge = 0; player.chargeKind = 'toss';
+  if (game.mode !== 'play' || arms.stunned() || player.charge >= 0 || !(player.held || grab.held())) return;
+  lab.release(); arms.release(); player.swing = 0; player.charge = 0; player.chargeKind = grab.held() ? 'body' : 'toss';
 }
 function throwUp() {
-  if (player.charge < 0 || player.chargeKind !== 'toss') return;
-  const power = clamp(player.charge/.7, 0, 1); player.charge = -1;
+  if (player.charge < 0) return;
+  const power = clamp(player.charge/.7, 0, 1);
+  if (player.chargeKind === 'body') { player.charge = -1; return grab.hurl(power); }
+  if (player.chargeKind !== 'toss') return;
+  player.charge = -1;
   if (player.held) throwHeld(power);
 }
 function throwHeld(power) {
@@ -828,6 +852,7 @@ function updateItems(dt) {
     for (let s = 0; s < steps && it.state === 'flying'; s++) {
       it.vel.y -= 9.8*G.value*(it.shot.grav ?? 1)*h; it.obj.position.addScaledVector(it.vel, h);
       const p = it.obj.position, r = it.shot.r;
+      if (office.strike(p, r, it.vel.length(), it.vel)) it.vel.multiplyScalar(.72);
       if (!it.hitPig && it.vel.length() > 3) {
         const found = touching(p, r);
         if (found && it.shot === THROWN[it.type]) { if (arms.hit(it, found)) break; }
@@ -891,10 +916,11 @@ function hurtPlayer(dmg, dir, force) {
 function updatePlayer(dt) {
   if (game.mode === 'play') {
     const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0), tilt = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
-    player.yaw += turn*2.2*dt; player.pitch = clamp(player.pitch + tilt*1.6*dt, -1.35, 1.35);
+    const look = feel.settings.sensitivity;
+    player.yaw += turn*2.2*look*dt; player.pitch = clamp(player.pitch + tilt*1.6*look*dt, -1.35, 1.35);
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const move = V(s, 0, -f); if (move.lengthSq()) move.normalize().applyAxisAngle(V(0,1,0), player.yaw);
-    const speed = ((keys.ShiftLeft || keys.ShiftRight) ? 4.2 : 2.7) * (player.slip > 0 ? .15 : 1) * arms.speed();
+    const speed = ((keys.ShiftLeft || keys.ShiftRight) ? 4.2 : 2.7) * (player.slip > 0 ? .15 : 1) * arms.speed() * (grab.held() ? .7 : 1);
     player.pos.addScaledVector(move, speed*dt);
     player.bob += move.length()*speed*dt*3.4;
   }
@@ -911,7 +937,8 @@ function updatePlayer(dt) {
   const tumble = Math.min(1, player.slip*2.5) * Math.min(1, (1.5 - player.slip)*5);   // flat on your back after a slip
   const eyeY = 1.62 + Math.sin(player.bob)*.025 + (lab.moon() ? Math.abs(Math.sin(player.bob*.45))*.3 : 0);
   camera.position.set(player.pos.x, lerp(lerp(arms.eye(eyeY), .55, Math.max(0, tumble)), .35, ease(player.fall)), player.pos.z);
-  camera.rotation.set(player.pitch + Math.max(0, tumble)*.7 + rand(-1,1)*player.shake*.07, player.yaw + rand(-1,1)*player.shake*.07, ease(player.fall)*.9 + Math.max(0, tumble)*.3);
+  const jolt = feel.settings.shake ? .07 : 0;
+  camera.rotation.set(player.pitch + Math.max(0, tumble)*.7 + rand(-1,1)*player.shake*jolt, player.yaw + rand(-1,1)*player.shake*jolt, ease(player.fall)*.9 + Math.max(0, tumble)*.3);
   camera.updateMatrixWorld();
 
   if (player.charge >= 0) player.charge += dt;
@@ -946,7 +973,7 @@ function swingHit(it) {
       if (angle < .45 + Math.asin(Math.min(s/Math.max(L, s), 1))*.6 && angle*L < bd) { bd = angle*L; best = n; target = foe; }
     }
   }
-  if (!best) return;
+  if (!best) { if (office.swing(eye, dir, it.def.reach)) SFX[it.def.sound](); return; }
   const point = target.pose[best].clone().addScaledVector(dir, -.15);
   const push = V(dir.x, 0, dir.z).normalize().multiplyScalar(it.def.yank ? -1 : 1).add(V(0, it.type === 'hammer' ? .75 : .3, 0)); // the plunger pulls
   const right = V(Math.cos(player.yaw), 0, -Math.sin(player.yaw)); push.addScaledVector(right, -.35);
@@ -960,15 +987,24 @@ lab = createLab({ scene, camera, V, clamp, rand, player, foes, pig, ape, G, game
   prop, tone, noise, SFX, spark, burst, say: t => say(t), hurtPig, hurtPlayer: (...a) => hurtPlayer(...a), knockdown, setPig, provoke, resetItem, touching,
   forward, clear, checkWin });
 lab.setGolden(goldItem);
-arms = createArms({ scene, camera, V, clamp, rand, player, foes, world, lab, G, hand, keys, items, game: null, prop, tone, noise, SFX, spark, burst,
+office = createOffice({ scene, V, clamp, rand, player, foes, prop, spark, burst, SFX, tone, noise, say: t => say(t), discover: id => lab.discover(id),
+  clear, G, items, puddle: (x, z, life) => arms.puddle(x, z, life) });
+smashable.monitor.forEach(office.monitor); smashable.keyboard.forEach(office.keyboard); smashable.plant.forEach(office.plant); smashable.mug.forEach(office.mug);
+office.cabinet(cabinetObj); office.cooler(coolerObj); office.clock(clockObj);
+office.windowAt(-2.2, 1.85, -4.405); office.windowAt(2.2, 1.85, -4.405);
+office.paperStack(-1.28, .775, -2.98); office.paperStack(1.62, .775, -2.55); office.paperStack(-2.3, .775, 3.68); office.paperStack(4.12, .755, -.2);
+office.jar(4.6, 11.0, 0x5cffb0); office.jar(-4.6, 10.7, 0xff5cc8); office.jar(-4.6, 5.0, 0x58c8ff);
+grab = createGrab({ V, clamp, rand, player, foes, camera, forward, clear, setPig, hurtPig, hurtPlayer: (...a) => hurtPlayer(...a), say: t => say(t), SFX, tone, spark,
+  putDown: () => drop(), discover: id => lab.discover(id), impact: feel.impact, game: null });
+arms = createArms({ blast: (at, R) => office.blast(at, R),  scene, camera, V, clamp, rand, player, foes, world, lab, G, hand, keys, items, game: null, prop, tone, noise, SFX, spark, burst,
   say: t => say(t), hurtPig, hurtPlayer: (...a) => hurtPlayer(...a), knockdown, setPig, touching, forward, clear, consume, hold, resetItem });
 
 // ---------- game state and interface ----------
 const game = { mode: 'menu', flash: 0, hitMark: 0, msgT: 0, endT: 0, time: 0 };
-lab.attach(game); arms.attach(game);
+lab.attach(game); arms.attach(game); grab.attach(game);
 function say(text) { $('msg').textContent = text; $('msg').style.opacity = 1; game.msgT = 1.8; }
 function reset() {
-  lab.reset(); arms.reset();
+  grab.reset(); lab.reset(); arms.reset(); office.reset(); feel.reset();
   items.forEach(it => { it.scattered = false; resetItem(it); });
   debris.forEach(d => scene.remove(d.o)); debris.length = 0;
   Object.assign(player, { yaw: .04, pitch: -.2, hp: 100, held: null, swing: 0, charge: -1, shake: 0, fall: 0 });
@@ -982,7 +1018,9 @@ function endRound(won) {
   setTimeout(won ? SFX.win : SFX.lose, 350);
 }
 function showPanel(kind) {
-  $('panel').hidden = false; $('journal').hidden = true; lab.journal();
+  $('panel').hidden = false; $('journal').hidden = true; $('settings').hidden = true; lab.journal();
+  const over = kind === 'won' || kind === 'lost';
+  $('tally').textContent = over ? `Damage bill: £${office.bill().toLocaleString('en-GB')} · ${office.broken()} things smashed` : '';
   $('title').textContent = { menu: 'Office Hog', paused: 'Paused', won: 'Knockout! You win', lost: 'Knocked out! You lose' }[kind];
   $('play').textContent = { menu: 'Start', paused: 'Resume', won: 'Play again', lost: 'Try again' }[kind];
 }
@@ -991,13 +1029,24 @@ function lockPointer() {
   try { const r = renderer.domElement.requestPointerLock?.(); r?.catch?.(() => {}); } catch (e) { /* drag-to-look still works */ }
 }
 function start() {
-  try { ac ??= new AudioContext(); ac.resume(); } catch (e) { ac = null; }
+  try { ac ??= new AudioContext(); ac.resume(); feel.attach(ac); } catch (e) { ac = null; }
   const fresh = game.mode !== 'paused';
   if (fresh) reset();
-  game.mode = 'play'; $('panel').hidden = true; $('journal').hidden = true; $('play').blur(); focus(); lockPointer();
+  game.mode = 'play'; $('panel').hidden = true; $('journal').hidden = true; $('settings').hidden = true; $('play').blur(); focus(); lockPointer();
   if (fresh) say('Psst… try the door behind you');
 }
 $('play').addEventListener('click', start);
+// settings
+function showSettings(open) {
+  $('settings').hidden = !open; $('panel').hidden = open;
+  for (const el of document.querySelectorAll('[data-set]')) { const v = feel.settings[el.dataset.set]; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
+}
+$('openSettings').addEventListener('click', () => showSettings(true));
+$('closeSettings').addEventListener('click', () => showSettings(false));
+for (const el of document.querySelectorAll('[data-set]')) el.addEventListener('input', () => {
+  feel.settings[el.dataset.set] = el.type === 'checkbox' ? el.checked : +el.value; feel.save(); feel.levels();
+});
+$('defaults').addEventListener('click', () => { Object.assign(feel.settings, DEFAULTS); feel.save(); feel.levels(); showSettings(true); });
 function pause() { if (game.mode === 'play') { lab.release(); arms.release(); game.mode = 'paused'; showPanel('paused'); for (const k in keys) keys[k] = false; player.charge = -1; } }
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === renderer.domElement;
@@ -1028,7 +1077,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') drop();
   if (e.code === 'Space') actionDown();
   if (e.code === 'KeyF') throwDown();
-  if (e.code === 'KeyM') { muted = !muted; say(muted ? 'Sound off' : 'Sound on'); }
+  if (e.code === 'KeyM') { muted = !muted; feel.mute(muted); say(muted ? 'Sound off' : 'Sound on'); }
   if (e.code === 'KeyP' || e.code === 'Escape') { pause(); document.exitPointerLock?.(); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') actionUp(); if (e.code === 'KeyF') throwUp(); });
@@ -1053,7 +1102,7 @@ addEventListener('pointerup', e => {
 addEventListener('pointermove', e => {
   if (game.mode !== 'play' || (!locked && !drag)) return;
   if (drag) drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
-  const k = locked ? .0022 : .005;
+  const k = (locked ? .0022 : .005)*feel.settings.sensitivity;
   player.yaw -= e.movementX*k; player.pitch = clamp(player.pitch - e.movementY*k, -1.35, 1.35);
 });
 
@@ -1063,10 +1112,15 @@ function hud() {
   $('manbar').style.width = man.hp/man.maxHp*100 + '%'; $('manhp').textContent = man.angry ? Math.ceil(man.hp) : 'busy working'; $('manbox').style.opacity = man.angry ? 1 : .6;
   $('apebar').style.width = ape.hp/ape.maxHp*100 + '%'; $('apehp').textContent = ape.angry ? Math.ceil(ape.hp) : 'busy working'; $('apebox').style.opacity = ape.angry ? 1 : .6;
   const playing = game.mode === 'play', target = playing ? lookedAt() : null;
-  $('prompt').textContent = playing && arms.catchable() ? 'E or click: CATCH IT!' : playing && lab.lookingAtButton() ? 'E: press the button' : target ? `E: pick up ${lab.label(target)}` : '';
+  const carrying = grab.held(), body = playing && !carrying ? grab.target() : null;
+  $('prompt').textContent = playing && arms.catchable() ? 'E or click: CATCH IT!' : playing && lab.lookingAtButton() ? 'E: press the button'
+    : body ? `E: grab ${grab.name(body)}` : !carrying && target ? `E: pick up ${lab.label(target)}` : '';
+  $('bill').textContent = office.bill() ? `Damage bill £${office.bill().toLocaleString('en-GB')}` : '';
+  $('grip').style.display = carrying && carrying.hp > 0 ? 'block' : 'none';
+  $('gripfill').style.width = grab.left()*100 + '%';
   $('found').textContent = `Discoveries ${lab.found.size}/${DISCOVERIES.length}  ·  J`;
   const h = player.held, plain = h && !h.gadget && !h.melee && !h.tool;
-  $('held').textContent = h ? `${lab.label(h)} · ${plain ? 'hold click, release to throw' : h.def.how ?? 'click to swing'}${plain ? '' : ' · right-click or F to throw'} · Q to put back` : '';
+  $('held').textContent = carrying ? `Holding ${grab.name(carrying)} · hold click, release to throw · E or Q to put down` : h ? `${lab.label(h)} · ${plain ? 'hold click, release to throw' : h.def.how ?? 'click to swing'}${plain ? '' : ' · right-click or F to throw'} · Q to put back` : '';
   $('ice').style.opacity = arms.tint();
   $('power').style.display = player.charge >= 0 ? 'block' : 'none';
   $('powerfill').style.width = clamp(player.charge/.7, 0, 1)*100 + '%';
@@ -1089,19 +1143,26 @@ function update(dt) {
   game.time += dt;
   game.flash = Math.max(0, game.flash - dt*1.6); game.hitMark -= dt;
   if (game.msgT > 0 && (game.msgT -= dt) <= 0) $('msg').style.opacity = 0;
-  updatePlayer(dt); foes.forEach(f => updatePig(f, dt)); separate(); updateItems(dt); lab.update(dt); arms.update(dt);
+  updatePlayer(dt); grab.update(dt); foes.forEach(f => updatePig(f, dt)); separate(); updateItems(dt); lab.update(dt); arms.update(dt); office.update(dt, game.time);
   if (game.endT > 0 && (game.endT -= dt) <= 0) { document.exitPointerLock?.(); showPanel(game.mode); }
   hud();
 }
 function render() {
+  const drama = feel.drama(), fov = 72 - 9*drama; // lean in for knockouts
+  if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  document.body.style.setProperty('--bars', `${(drama*8).toFixed(2)}vh`);
   renderer.clear(); renderer.render(scene, camera);
   if (game.mode === 'play' || game.mode === 'paused') { renderer.clearDepth(); fist.visible = true; renderer.render(handScene, handCam); }
 }
 reset(); showPanel('menu'); $('play').disabled = false;
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min((now - last)/1000, 1/30); last = now;
-  update(dt); render(); requestAnimationFrame(frame);
+  const real = Math.min((now - last)/1000, 1/30); last = now;
+  const rate = ['play', 'won', 'lost'].includes(game.mode) ? feel.pace(real) : 1;
+  update(real*rate);
+  const fighting = foes.some(f => f.angry && f.hp > 0 && f.state !== 'sit');
+  feel.music(game.mode !== 'play' || lab.disco() ? 'off' : fighting ? 'fight' : 'calm', rate < .5 && rate > .1 ? .6 : 1);
+  render(); requestAnimationFrame(frame);
 }
-if (window.__TEST) window.__g = { arms, items, throwDown, throwUp, actionDown, actionUp, drop, interact, DISCOVERIES, man, lab, G, world, clear, resetItem, game, player, pig, ape, camera, update, render, start, hold, hurtPig, hurtPlayer, setPig, knockdown, THREE };
+if (window.__TEST) window.__g = { office, grab, feel, foes, arms, items, throwDown, throwUp, actionDown, actionUp, drop, interact, DISCOVERIES, man, lab, G, world, clear, resetItem, game, player, pig, ape, camera, update, render, start, hold, hurtPig, hurtPlayer, setPig, knockdown, THREE };
 else requestAnimationFrame(frame);

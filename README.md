@@ -13,7 +13,7 @@ Everything is inside that one file.
 |---|---|
 | W A S D (Shift) | Move (run) |
 | Mouse, drag or arrow keys | Look |
-| E | Pick up |
+| E | Pick up an item, or grab anyone who's down |
 | Click or Space | Swing or use; for throwable items, hold and release to throw |
 | Right-click or F | Hold and release to throw whatever you're holding |
 | Q | Put item back |
@@ -31,16 +31,29 @@ Weapons behave differently in the air, and a thrown Lab gadget breaks and misfir
 The Lab also has a bowling ball, boomerang, toilet plunger, fire extinguisher, umbrella and giant magnet.
 Each one does something different when you use it and when you throw it.
 
+## Smashing and body throwing
+
+Monitors, windows, the water cooler, clock, filing cabinet, plants, keyboards, paper and the Lab's specimen jars all break.
+A damage bill adds up as you go, and everything is repaired when a new round starts.
+
+When someone is on the floor, press E to pick them up, then click or right-click (hold for more power) to throw them.
+Throw them into someone else to knock them over. Anyone still conscious wriggles free after a few seconds.
+
+## Feel and settings
+
+Big hits pause for a split second, knockouts play in slow motion, and the music gets busier when a fight starts.
+The Settings button in the menu changes look speed, music and effects volume, slow motion and screen shake.
+
 ## The Lab
 
-A second room behind the office doorway is full of unusual items. There are 26 discoveries to find, and the
+A second room behind the office doorway is full of unusual items. There are 29 discoveries to find, and the
 in-game journal gives hints. Finding them all unlocks a reward. Progress is saved in your browser where it allows it.
 
 ## Project layout
 
 | Path | Contents |
 |---|---|
-| `src/` | Game code (three.js) and page layout. `pig.js` has the shared ragdoll physics, `lab.js` has the Lab effects and journal, `arms.js` has the newer weapons and throwing effects |
+| `src/` | Game code (three.js) and page layout. `pig.js` has the shared ragdoll physics, `lab.js` has the Lab effects and journal, `arms.js` has the newer weapons and throwing effects, `office.js` the breakables, `grab.js` body throwing, `feel.js` music, slow motion and settings |
 | `blender/` | Python scripts that generate every model |
 | `models/` | Blender files (`.blend`) and game models (`.glb`) |
 | `build.py` | Packs code and models into `index.html` |
