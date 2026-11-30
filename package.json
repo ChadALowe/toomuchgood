@@ -1,0 +1,8 @@
+{
+  "name": "office-hog",
+  "private": true,
+  "description": "Low-poly first-person office brawl with ragdoll physics",
+  "scripts": { "build": "python3 build.py" },
+  "dependencies": { "three": "^0.187.0" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Hog</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#22262d; color:#fff; font:600 15px system-ui, sans-serif; user-select:none; }
+  #view canvas { display:block; touch-action:none; }
+  .bar { position:fixed; top:14px; width:min(38vw, 330px); text-shadow:0 1px 3px #000; pointer-events:none; }
+  .bar div.t { display:flex; justify-content:space-between; margin-bottom:5px; }
+  .track { height:15px; background:#0009; border:2px solid #fff; border-radius:9px; overflow:hidden; }
+  .track i { display:block; height:100%; width:100%; transition:width .2s; }
+  #cross { position:fixed; left:50%; top:50%; width:6px; height:6px; margin:-3px; border-radius:50%; background:#fff; box-shadow:0 0 3px #000; pointer-events:none; }
+  #cross.hit { background:#ffd93b; transform:scale(2.4); }
+  .line { position:fixed; left:0; right:0; text-align:center; text-shadow:0 1px 4px #000, 0 0 2px #000; pointer-events:none; padding:0 12px; }
+  #prompt { top:calc(50% + 22px); }
+  #held { bottom:14px; }
+  #msg { top:17%; font-size:clamp(24px, 4.5vw, 44px); font-weight:900; transition:opacity .25s; opacity:0; }
+  #power { display:none; position:fixed; left:50%; top:calc(50% + 50px); width:120px; margin-left:-60px; height:8px; background:#0008; border-radius:4px; overflow:hidden; }
+  #powerfill { display:block; height:100%; background:#ffd93b; }
+  #flash { position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(transparent 35%, #e0243a); }
+  #panel { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#12151b88; }
+  #panel[hidden] { display:none; }
+  .card { background:#f7f3ea; color:#242830; border-radius:16px; padding:22px 28px; width:min(390px, 88vw); max-height:90vh; overflow:auto; text-align:center; box-shadow:0 12px 40px #0008; }
+  h1 { margin:0 0 6px; font-size:30px; color:#246c3b; }
+  p { margin:6px 0 12px; font-weight:500; }
+  table { margin:0 auto 16px; border-collapse:collapse; text-align:left; font-weight:500; font-size:14px; }
+  td { padding:2px 8px; } td:first-child { font-weight:800; white-space:nowrap; }
+  button { font:800 18px system-ui; padding:11px 38px; border:0; border-radius:30px; background:#2f8a4c; color:#fff; cursor:pointer; }
+  button:focus-visible { outline:3px solid #ffd93b; }
+  button:disabled { opacity:.5; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="flash"></div>
+<div class="bar" style="left:16px"><div class="t"><span>You</span><span id="youhp">100</span></div><div class="track"><i id="youbar" style="background:#4aa8ff"></i></div></div>
+<div class="bar" style="right:16px"><div class="t"><span>The Pig</span><span id="pighp">100</span></div><div class="track"><i id="pigbar" style="background:#ff7f97"></i></div></div>
+<div class="bar" id="apebox" style="right:16px; top:60px"><div class="t"><span>The Gorilla</span><span id="apehp">140</span></div><div class="track"><i id="apebar" style="background:#f28a24"></i></div></div>
+<div id="cross"></div>
+<div id="msg" class="line"></div>
+<div id="prompt" class="line"></div>
+<div id="power"><i id="powerfill"></i></div>
+<div id="held" class="line"></div>
+<div id="panel"><div class="card">
+  <h1 id="title">Office Hog</h1>
+  <p>Grab something from the table or the weapon wall. Knock the pig out before you get knocked out. Hit the gorilla and he joins in, so you'll need to beat him too.</p>
+  <table>
+    <tr><td>W A S D</td><td>Move (Shift to run)</td></tr>
+    <tr><td>Mouse</td><td>Look (or drag, or arrow keys)</td></tr>
+    <tr><td>E</td><td>Pick up what you're looking at</td></tr>
+    <tr><td>Click / Space</td><td>Swing, or hold and release to throw</td></tr>
+    <tr><td>Q</td><td>Put item back</td></tr>
+    <tr><td>P / M</td><td>Pause / mute</td></tr>
+  </table>
+  <button id="play" disabled>Loading</button>
+  <p style="font-size:12px;margin:12px 0 0;opacity:.7">Needs a keyboard and mouse.</p>
+</div></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>
