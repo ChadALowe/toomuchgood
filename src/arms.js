@@ -486,8 +486,8 @@ export function createArms(g) {
       if (f.state === 'charge') lab.discover('skate');
       trip(f);
     }
-    const running = keys => keys.ShiftLeft || keys.ShiftRight;
-    if (g.game.mode === 'play' && running(g.keys) && (g.keys.KeyW || g.keys.KeyS || g.keys.KeyA || g.keys.KeyD) && (foamCool -= dt) <= 0
+    const running = keys => keys.TouchRun || ((keys.ShiftLeft || keys.ShiftRight) && (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD));
+    if (g.game.mode === 'play' && running(g.keys) && (foamCool -= dt) <= 0
         && patches.some(q => Math.hypot(player.pos.x - q.x, player.pos.z - q.z) < .35)) { player.slip = 1.5; foamCool = 3; g.say('Don\'t run on foam!'); g.tone(500, 1400, .3, 'sine', .2); }
 
     for (let i = puffs.length - 1; i >= 0; i--) {

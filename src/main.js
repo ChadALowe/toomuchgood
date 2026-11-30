@@ -6,6 +6,7 @@ import { createArms, EXTRA_MELEE, TOOLS, THROWN } from './arms.js';
 import { createOffice } from './office.js';
 import { createGrab } from './grab.js';
 import { createFeel, DEFAULTS } from './feel.js';
+import { createTouch } from './touch.js';
 const G = { value: 1 }; // gravity multiplier
 let lab, arms, office, grab;
 const feel = createFeel();
@@ -56,7 +57,8 @@ const SFX = {
 
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!window.__TEST });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+const handheld = matchMedia('(pointer: coarse)').matches; // phones get lighter graphics
+renderer.setPixelRatio(Math.min(devicePixelRatio, handheld ? 1.35 : 1.75));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.autoClear = false;
 $('view').appendChild(renderer.domElement);
@@ -68,16 +70,16 @@ for (const s of [scene, handScene]) {
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.6); sun.position.set(2.5, 6, 3);
   if (s === scene) { sun.position.set(2.5, 8, 7); sun.target.position.set(0, 0, 3.5); s.add(sun.target); }
   if (s === scene) {
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
+    sun.castShadow = true; sun.shadow.mapSize.setScalar(handheld ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
     Object.assign(sun.shadow.camera, { left: -9.5, right: 9.5, top: 9.5, bottom: -9.5, near: 1, far: 22 });
   }
   s.add(sun);
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h); camera.aspect = handCam.aspect = w/h; camera.updateProjectionMatrix(); handCam.updateProjectionMatrix();
+  renderer.setSize(w, h); camera.aspect = handCam.aspect = w/h; handCam.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); handCam.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
 
 const load = b64 => new Promise((ok, no) => {
   const bin = atob(b64), u = new Uint8Array(bin.length);
@@ -145,7 +147,7 @@ sign(['THE LAB'], 0, 2.35, 11.48, Math.PI, 2.6, .62, '#5cffb0');
 sign(['DO NOT PRESS'], .2, .62, 7.735, Math.PI, .46, .13, '#ffffff', '#b3202a');
 sign(['NEW IN', 'throw them too!'], 4.975, 1.75, 6.2, -Math.PI/2, 1.3, .5, '#ffe45c');
 for (const [, x] of GUN_SPOTS) sign(['?'], x, 1.85, 11.48, Math.PI, .36, .36, '#ff5cc8');
-sign(['Press J for your', 'discovery journal'], -4.975, 2.2, 7.7, Math.PI/2, 1.7, .6, '#58c8ff');
+sign(matchMedia('(pointer: coarse)').matches ? ['Tap the book for your', 'discovery journal'] : ['Press J for your', 'discovery journal'], -4.975, 2.2, 7.7, Math.PI/2, 1.7, .6, '#58c8ff');
 const BOXES = [ // x0, x1, z0, z1, height
   [-1.63, -.77, -3.15, -1.25, .775], [1.07, 1.93, -2.75, -.85, .775], [3.87, 4.53, -.35, 1.35, .75], [4.23, 4.9, -4.25, -3.55, 1.24],
   [1.70, 2.70, -4.4, -3.55, .6], [-4.9, -4.3, -4.4, -3.85, .96],
@@ -734,6 +736,7 @@ const fist = new THREE.Group();
   piece(new THREE.CylinderGeometry(.045, .07, .4, 7), sleeve, .105, -.135, .255, 1.1, 0, .35);
 }
 hand.add(fist);
+let touch; // on-screen controls, set up once the game is ready
 function hold(it) {
   grab.setDown(); lab.release(); arms.release(); player.charge = -1; player.swing = 0;
   if (player.held) resetItem(player.held);
@@ -755,7 +758,7 @@ function hold(it) {
 const forward = () => V(0,0,-1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
 function lookedAt() {
   const eye = camera.position, dir = forward();
-  let best = null, score = .965 ;
+  let best = null, score = touch?.on() ? .945 : .965;
   for (const it of items) {
     if ((it.state !== 'home' && it.state !== 'rest') || !it.obj.visible || !clear(eye, it.obj.position)) continue;
     const c = it.obj.position.clone(); if (it.melee && it.state === 'home' && it.home.p.x < -4.5) c.y += .3; // the wall rack
@@ -919,8 +922,11 @@ function updatePlayer(dt) {
     const look = feel.settings.sensitivity;
     player.yaw += turn*2.2*look*dt; player.pitch = clamp(player.pitch + tilt*1.6*look*dt, -1.35, 1.35);
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const move = V(s, 0, -f); if (move.lengthSq()) move.normalize().applyAxisAngle(V(0,1,0), player.yaw);
-    const speed = ((keys.ShiftLeft || keys.ShiftRight) ? 4.2 : 2.7) * (player.slip > 0 ? .15 : 1) * arms.speed() * (grab.held() ? .7 : 1);
+    const move = V(s, 0, -f); if (move.lengthSq()) move.normalize();
+    if (touch.move.x || touch.move.y) move.set(touch.move.x, 0, touch.move.y); // the stick: gentle push, gentle walk
+    move.applyAxisAngle(V(0,1,0), player.yaw);
+    keys.TouchRun = touch.move.run;
+    const speed = ((keys.ShiftLeft || keys.ShiftRight || keys.TouchRun) ? 4.2 : 2.7) * (player.slip > 0 ? .15 : 1) * arms.speed() * (grab.held() ? .7 : 1);
     player.pos.addScaledVector(move, speed*dt);
     player.bob += move.length()*speed*dt*3.4;
   }
@@ -958,6 +964,8 @@ function updatePlayer(dt) {
   pos.z += (player.kick ?? 0)*.07; rot.x += (player.kick ?? 0)*.18;
   if (it?.gadget) pos.add(V(-.01, .02, 0));
   if (it?.type === 'glove') { const u = player.swing > 0 ? 1 - player.swing/it.def.time : 0; it.obj.scale.set(.56, .56*(1 + Math.max(0, Math.sin(clamp((u - .25)/.45, 0, 1)*Math.PI))*1.1), .56); }
+  pos.x *= clamp(handCam.aspect/1.35, .5, 1);
+  if (touch.on() && handCam.aspect < 1) pos.y += .13; // above the buttons
   hand.position.copy(pos); hand.rotation.copy(rot);
 }
 function swingHit(it) {
@@ -1002,6 +1010,10 @@ arms = createArms({ blast: (at, R) => office.blast(at, R),  scene, camera, V, cl
 // ---------- game state and interface ----------
 const game = { mode: 'menu', flash: 0, hitMark: 0, msgT: 0, endT: 0, time: 0 };
 lab.attach(game); arms.attach(game); grab.attach(game);
+touch = createTouch({ canvas: renderer.domElement, playing: () => game.mode === 'play', sensitivity: () => feel.settings.sensitivity,
+  look: (x, y) => { player.yaw -= x; player.pitch = clamp(player.pitch - y, -1.35, 1.35); },
+  actionDown, actionUp, throwDown, throwUp, interact: () => interact(), drop: () => drop(), cancel: () => { player.charge = -1; },
+  pause: () => pause(), journal: () => toggleJournal() });
 function say(text) { $('msg').textContent = text; $('msg').style.opacity = 1; game.msgT = 1.8; }
 function reset() {
   grab.reset(); lab.reset(); arms.reset(); office.reset(); feel.reset();
@@ -1025,6 +1037,9 @@ function showPanel(kind) {
   $('play').textContent = { menu: 'Start', paused: 'Resume', won: 'Play again', lost: 'Try again' }[kind];
 }
 let locked = false;
+function fullscreen() { // not every phone or page allows this, and the game is fine without it
+  try { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); } catch (e) { /* carry on in the page */ }
+}
 function lockPointer() {
   try { const r = renderer.domElement.requestPointerLock?.(); r?.catch?.(() => {}); } catch (e) { /* drag-to-look still works */ }
 }
@@ -1032,7 +1047,8 @@ function start() {
   try { ac ??= new AudioContext(); ac.resume(); feel.attach(ac); } catch (e) { ac = null; }
   const fresh = game.mode !== 'paused';
   if (fresh) reset();
-  game.mode = 'play'; $('panel').hidden = true; $('journal').hidden = true; $('settings').hidden = true; $('play').blur(); focus(); lockPointer();
+  game.mode = 'play'; $('panel').hidden = true; $('journal').hidden = true; $('settings').hidden = true; $('play').blur(); focus();
+  if (touch.on()) fullscreen(); else lockPointer();
   if (fresh) say('Psst… try the door behind you');
 }
 $('play').addEventListener('click', start);
@@ -1047,13 +1063,14 @@ for (const el of document.querySelectorAll('[data-set]')) el.addEventListener('i
   feel.settings[el.dataset.set] = el.type === 'checkbox' ? el.checked : +el.value; feel.save(); feel.levels();
 });
 $('defaults').addEventListener('click', () => { Object.assign(feel.settings, DEFAULTS); feel.save(); feel.levels(); showSettings(true); });
-function pause() { if (game.mode === 'play') { lab.release(); arms.release(); game.mode = 'paused'; showPanel('paused'); for (const k in keys) keys[k] = false; player.charge = -1; } }
+function pause() { if (game.mode === 'play') { lab.release(); arms.release(); game.mode = 'paused'; showPanel('paused'); for (const k in keys) keys[k] = false; player.charge = -1; touch.hide(); } }
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === renderer.domElement;
   if (locked && !now) pause();
   locked = now;
 });
 addEventListener('blur', pause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 let reading = false;
 function toggleJournal() {
   if (!reading && game.mode === 'play') { pause(); reading = true; $('panel').hidden = true; lab.journal(); $('journal').hidden = false; document.exitPointerLock?.(); }
@@ -1087,10 +1104,11 @@ addEventListener('mouseup', e => { if (e.button === 2) throwUp(); });
 addEventListener('contextmenu', e => e.preventDefault());
 let drag = null;
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (game.mode !== 'play' || e.button !== 0) return;
+  if (game.mode !== 'play' || e.button !== 0 || e.pointerType === 'touch') return;
   if (locked) actionDown(); else { drag = { moved: 0, start: performance.now() }; lockPointer(); }
 });
 addEventListener('pointerup', e => {
+  if (e.pointerType === 'touch') return;
   if (locked) { if (e.button === 0) actionUp(); return; }
   // without mouse capture: a click acts, a drag only looks around
   if (drag && drag.moved < 7 && game.mode === 'play') {
@@ -1100,6 +1118,7 @@ addEventListener('pointerup', e => {
   drag = null;
 });
 addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
   if (game.mode !== 'play' || (!locked && !drag)) return;
   if (drag) drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
   const k = (locked ? .0022 : .005)*feel.settings.sensitivity;
@@ -1113,19 +1132,36 @@ function hud() {
   $('apebar').style.width = ape.hp/ape.maxHp*100 + '%'; $('apehp').textContent = ape.angry ? Math.ceil(ape.hp) : 'busy working'; $('apebox').style.opacity = ape.angry ? 1 : .6;
   const playing = game.mode === 'play', target = playing ? lookedAt() : null;
   const carrying = grab.held(), body = playing && !carrying ? grab.target() : null;
-  $('prompt').textContent = playing && arms.catchable() ? 'E or click: CATCH IT!' : playing && lab.lookingAtButton() ? 'E: press the button'
-    : body ? `E: grab ${grab.name(body)}` : !carrying && target ? `E: pick up ${lab.label(target)}` : '';
+  const tapping = touch.on(), E = tapping ? '' : 'E: ';
+  const catching = playing && arms.catchable(), pressing = playing && lab.lookingAtButton();
+  $('prompt').textContent = catching ? (tapping ? 'CATCH IT!' : 'E or click: CATCH IT!') : pressing ? `${E}${tapping ? 'Press' : 'press'} the button`
+    : body ? `${E}${tapping ? 'Grab' : 'grab'} ${grab.name(body)}` : !carrying && target ? `${E}${tapping ? 'Pick up' : 'pick up'} ${lab.label(target)}` : '';
   $('bill').textContent = office.bill() ? `Damage bill £${office.bill().toLocaleString('en-GB')}` : '';
   $('grip').style.display = carrying && carrying.hp > 0 ? 'block' : 'none';
   $('gripfill').style.width = grab.left()*100 + '%';
-  $('found').textContent = `Discoveries ${lab.found.size}/${DISCOVERIES.length}  ·  J`;
+  $('found').textContent = `Discoveries ${lab.found.size}/${DISCOVERIES.length}${touch.on() ? '' : '  ·  J'}`;
   const h = player.held, plain = h && !h.gadget && !h.melee && !h.tool;
-  $('held').textContent = carrying ? `Holding ${grab.name(carrying)} · hold click, release to throw · E or Q to put down` : h ? `${lab.label(h)} · ${plain ? 'hold click, release to throw' : h.def.how ?? 'click to swing'}${plain ? '' : ' · right-click or F to throw'} · Q to put back` : '';
+  touchButtons(playing, catching, pressing, carrying, body, target);
+  $('held').textContent = tapping ? (carrying ? `Holding ${grab.name(carrying)}` : h ? lab.label(h) : '') : carrying ? `Holding ${grab.name(carrying)} · hold click, release to throw · E or Q to put down` : h ? `${lab.label(h)} · ${plain ? 'hold click, release to throw' : h.def.how ?? 'click to swing'}${plain ? '' : ' · right-click or F to throw'} · Q to put back` : '';
   $('ice').style.opacity = arms.tint();
   $('power').style.display = player.charge >= 0 ? 'block' : 'none';
   $('powerfill').style.width = clamp(player.charge/.7, 0, 1)*100 + '%';
   $('cross').classList.toggle('hit', game.hitMark > 0);
   $('flash').style.opacity = game.flash;
+}
+function touchButtons(playing, catching, pressing, carrying, body, target) {
+  const h = player.held, plain = h && !h.gadget && !h.melee && !h.tool;
+  const near = body ? 'Grab' : target ? 'Pick up' : '';
+  let act;
+  if (catching) act = 'Catch!';
+  else if (pressing) act = 'Press';
+  else if (carrying || plain) act = 'Throw';
+  else if (!h) act = near || 'Use';
+  else if (h.melee) act = 'Swing';
+  else if (h.gadget) act = h.def.mode === 'hold' ? (h.type === 'leaf_blower' ? 'Blow' : 'Hold') : 'Fire';
+  else act = { bowling_ball: 'Roll', extinguisher: 'Spray', umbrella: 'Block', magnet: 'Pull' }[h.type] ?? 'Use';
+  touch.show({ playing, act, ready: !!(h || carrying || near || catching || pressing),
+    grab: carrying ? 'Put down' : h && near && !pressing ? near : '', toss: !carrying && h && !plain ? 'Throw' : '', drop: !carrying && h ? 'Put back' : '' });
 }
 function separate() { // the two of them can't stand inside each other
   const busy = f => [...SEATED, ...LIMP, 'getup', 'frozen', 'eat'].includes(f.state);
@@ -1148,7 +1184,8 @@ function update(dt) {
   hud();
 }
 function render() {
-  const drama = feel.drama(), fov = 72 - 9*drama; // lean in for knockouts
+  const drama = feel.drama(), wide = clamp(2*Math.atan(.5/camera.aspect)*180/Math.PI, 72, 90);
+  const fov = wide - 9*drama; // lean in for knockouts
   if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   document.body.style.setProperty('--bars', `${(drama*8).toFixed(2)}vh`);
   renderer.clear(); renderer.render(scene, camera);
@@ -1164,5 +1201,5 @@ function frame(now) {
   feel.music(game.mode !== 'play' || lab.disco() ? 'off' : fighting ? 'fight' : 'calm', rate < .5 && rate > .1 ? .6 : 1);
   render(); requestAnimationFrame(frame);
 }
-if (window.__TEST) window.__g = { office, grab, feel, foes, arms, items, throwDown, throwUp, actionDown, actionUp, drop, interact, DISCOVERIES, man, lab, G, world, clear, resetItem, game, player, pig, ape, camera, update, render, start, hold, hurtPig, hurtPlayer, setPig, knockdown, THREE };
+if (window.__TEST) window.__g = { touch, office, grab, feel, foes, arms, items, throwDown, throwUp, actionDown, actionUp, drop, interact, DISCOVERIES, man, lab, G, world, clear, resetItem, game, player, pig, ape, camera, update, render, start, hold, hurtPig, hurtPlayer, setPig, knockdown, THREE };
 else requestAnimationFrame(frame);
