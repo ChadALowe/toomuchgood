@@ -85,7 +85,7 @@ for (const n of ['L','R']) {
 LINKS.push(['knL','knR',1,1,.22], ['anL','anR',1,1,.2]);
 
 export class Ragdoll {
-  constructor(rig = PIG_RIG) { this.rig = rig; this.pos = {}; this.prev = {}; this.energy = 0; }
+  constructor(rig = PIG_RIG) { this.rig = rig; this.pos = {}; this.prev = {}; this.energy = 0; this.scale = 1; this.pins = null; }
   start(pose, velocity) {
     for (const n of NAMES) {
       this.pos[n] = pose[n].clone();
@@ -110,18 +110,19 @@ export class Ragdoll {
         const vel = p.clone().sub(q).multiplyScalar(.995);
         if (vel.length() > .12) vel.setLength(.12);
         this.energy += vel.lengthSq();
-        q.copy(p); p.add(vel); p.y -= 11 * h * h;
+        q.copy(p); p.add(vel); p.y -= 11 * (world.gravity ?? 1) * (this.pins ? .35 : 1) * h * h;
       }
+      for (const pin of this.pins ?? []) this.pos[pin.n].lerp(pin.target, pin.k);
       for (let it = 0; it < 8; it++) {
         for (const [a, b, k, mode, min] of LINKS) {
           const pa = this.pos[a], pb = this.pos[b];
           const d = pb.clone().sub(pa); const L = d.length() || 1e-4;
-          const target = mode ? min : len(this.rig, a, b);
+          const target = (mode ? min : len(this.rig, a, b)) * this.scale;
           if (mode && L >= target) continue;
           d.multiplyScalar((L - target) / L * .5 * k);
           pa.add(d); pb.sub(d);
         }
-        for (const n of NAMES) world.collidePoint(this.pos[n], this.prev[n], radiusOf(this.rig, n));
+        for (const n of NAMES) world.collidePoint(this.pos[n], this.prev[n], radiusOf(this.rig, n) * this.scale);
       }
     }
   }
@@ -141,7 +142,7 @@ const aim = (REST, parent, restA, restB, a, b) => {
 
 export class PigBody {
   constructor(gltfScene, scene, rootName = 'PigWoman', rig = PIG_RIG) {
-    this.rig = rig; this.parts = {};
+    this.rig = rig; this.parts = {}; this.scale = 1;
     const meshes = [];
     gltfScene.updateMatrixWorld(true);
     const root = gltfScene.getObjectByName(rootName);
@@ -156,7 +157,8 @@ export class PigBody {
   place(name, q, J, joint) {
     const p = this.parts[name];
     p.obj.quaternion.copy(q);
-    p.obj.position.copy(p.origin).sub(this.rig.REST[joint]).applyQuaternion(q).add(J[joint]);
+    p.obj.position.copy(p.origin).sub(this.rig.REST[joint]).multiplyScalar(this.scale).applyQuaternion(q).add(J[joint]);
+    p.obj.scale.setScalar(this.scale);
   }
   apply(J, headYaw, dt) {
     const REST = this.rig.REST;
@@ -183,7 +185,8 @@ export class PigBody {
     for (const name of ['hair', 'ear_L', 'ear_R', 'bobble']) {
       const p = this.parts[name];
       if (!p) continue;
-      const offset = p.origin.clone().sub(REST.C).applyQuaternion(headQ).add(J.C);
+      const offset = p.origin.clone().sub(REST.C).multiplyScalar(this.scale).applyQuaternion(headQ).add(J.C);
+      p.obj.scale.setScalar(this.scale);
       const q = headQ.clone();
       if (name === 'hair') q.multiply(swing);
       else if (name === 'bobble') q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.hairSwing.z*1.8, 0, this.hairSwing.x*1.8)));

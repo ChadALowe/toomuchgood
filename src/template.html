@@ -11,6 +11,16 @@
   .bar div.t { display:flex; justify-content:space-between; margin-bottom:5px; }
   .track { height:15px; background:#0009; border:2px solid #fff; border-radius:9px; overflow:hidden; }
   .track i { display:block; height:100%; width:100%; transition:width .2s; }
+  #found { position:fixed; left:16px; top:62px; font-size:13px; text-shadow:0 1px 3px #000; pointer-events:none; white-space:pre; }
+  #toast { position:fixed; left:50%; bottom:52px; transform:translate(-50%, 20px); opacity:0; transition:.3s; background:#1c1830ee; border:2px solid #ffe45c; border-radius:14px; padding:9px 22px; text-align:center; pointer-events:none; white-space:nowrap; }
+  #toast.on { opacity:1; transform:translate(-50%, 0); }
+  #toast b { display:block; font-size:12px; color:#ffe45c; letter-spacing:1px; } #toast span { font-size:19px; font-weight:900; }
+  #journal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#12151bcc; }
+  #journal[hidden] { display:none; }
+  #journal .card { width:min(520px, 90vw); }
+  #list { text-align:left; padding:0; margin:0 0 14px; list-style:none; font-size:13px; font-weight:500; columns:2 220px; column-gap:14px; }
+  #list li { break-inside:avoid; padding:3px 0; } #list li.got { color:#246c3b; font-size:14px; } #list li.got::before { content:"\2713  "; font-weight:900; }
+  button.alt { background:#4a3f75; font-size:14px; padding:8px 20px; margin-top:8px; }
   #cross { position:fixed; left:50%; top:50%; width:6px; height:6px; margin:-3px; border-radius:50%; background:#fff; box-shadow:0 0 3px #000; pointer-events:none; }
   #cross.hit { background:#ffd93b; transform:scale(2.4); }
   .line { position:fixed; left:0; right:0; text-align:center; text-shadow:0 1px 4px #000, 0 0 2px #000; pointer-events:none; padding:0 12px; }
@@ -38,6 +48,8 @@
 <div class="bar" style="left:16px"><div class="t"><span>You</span><span id="youhp">100</span></div><div class="track"><i id="youbar" style="background:#4aa8ff"></i></div></div>
 <div class="bar" style="right:16px"><div class="t"><span>The Pig</span><span id="pighp">100</span></div><div class="track"><i id="pigbar" style="background:#ff7f97"></i></div></div>
 <div class="bar" id="apebox" style="right:16px; top:60px"><div class="t"><span>The Gorilla</span><span id="apehp">140</span></div><div class="track"><i id="apebar" style="background:#f28a24"></i></div></div>
+<div id="found"></div>
+<div id="toast"></div>
 <div id="cross"></div>
 <div id="msg" class="line"></div>
 <div id="prompt" class="line"></div>
@@ -45,18 +57,21 @@
 <div id="held" class="line"></div>
 <div id="panel"><div class="card">
   <h1 id="title">Office Hog</h1>
-  <p>Grab something from the table or the weapon wall. Knock the pig out before you get knocked out. Hit the gorilla and he joins in, so you'll need to beat him too.</p>
+  <p>Grab something from the table or the weapon wall. Knock the pig out before you get knocked out. Hit the gorilla and he joins in, so you'll need to beat him too. <b>Explore the Lab through the door: there are 16 secrets to find.</b></p>
   <table>
     <tr><td>W A S D</td><td>Move (Shift to run)</td></tr>
     <tr><td>Mouse</td><td>Look (or drag, or arrow keys)</td></tr>
     <tr><td>E</td><td>Pick up what you're looking at</td></tr>
     <tr><td>Click / Space</td><td>Swing, or hold and release to throw</td></tr>
     <tr><td>Q</td><td>Put item back</td></tr>
+    <tr><td>J or Tab</td><td>Discovery journal</td></tr>
     <tr><td>P / M</td><td>Pause / mute</td></tr>
   </table>
-  <button id="play" disabled>Loading</button>
+  <button id="play" disabled>Loading</button><br>
+  <button id="openJournal" class="alt">Discovery journal</button>
   <p style="font-size:12px;margin:12px 0 0;opacity:.7">Needs a keyboard and mouse.</p>
 </div></div>
+<div id="journal" hidden><div class="card"><h1>Discovery journal</h1><p id="count"></p><ul id="list"></ul><button id="closeJournal">Back</button></div></div>
 <script>/*BUNDLE*/</script>
 </body>
 </html>

@@ -44,20 +44,27 @@ parts = []
 for i in range(20):
     parts.append(box((-4.75+i*.5, 0, -.05), (.495, 9, .1), "floor" if i % 2 else "floor2"))
 H = 3.2
-for c, s in [((0,4.55,H/2),(10.2,.1,H)), ((0,-4.55,H/2),(10.2,.1,H)), ((-5.05,0,H/2),(.1,9,H)), ((5.05,0,H/2),(.1,9,H))]:
+for c, s in [((0,4.55,H/2),(10.2,.1,H)), ((-1.30,-4.55,H/2),(7.6,.1,H)), ((4.70,-4.55,H/2),(.8,.1,H)), ((3.40,-4.55,2.8),(1.8,.1,.8)), ((-5.05,0,H/2),(.1,9,H)), ((5.05,0,H/2),(.1,9,H))]:
     parts.append(box(c, s, "wall"))
-for c, s in [((0,4.48,.07),(10,.05,.14)), ((0,-4.48,.07),(10,.05,.14)), ((-4.98,0,.07),(.05,9,.14)), ((4.98,0,.07),(.05,9,.14))]:
+for c, s in [((0,4.48,.07),(10,.05,.14)), ((-1.25,-4.48,.07),(7.5,.05,.14)), ((4.65,-4.48,.07),(.7,.05,.14)), ((-4.98,0,.07),(.05,9,.14)), ((4.98,0,.07),(.05,9,.14))]:
     parts.append(box(c, s, "trim"))
 # two windows with sky on the back wall (+Y)
 for x in (-2.2, 2.2):
     parts += [box((x,4.48,1.85),(1.7,.04,1.25),"trim"), box((x,4.455,1.85),(1.56,.03,1.11),"sky"),
               box((x,4.43,1.85),(.06,.03,1.15),"trim"), box((x,4.43,1.85),(1.6,.03,.06),"trim"), box((x,4.40,1.19),(1.85,.14,.06),"trim")]
-# door on the front wall
-parts += [box((3.4,-4.48,1.12),(1.15,.05,2.26),"trim"), box((3.4,-4.45,1.1),(.98,.05,2.16),"wood_d"), flat((3.0,-4.40,1.05),(.05,.05,.05),"yellow")]
+# doorway frame
+for dx in (2.46, 4.34):
+    parts.append(box((dx,-4.55,1.2),(.10,.18,2.4),"wood_d"))
+parts.append(box((3.4,-4.55,2.43),(1.98,.18,.10),"wood_d"))
 parts.append(box((0,0,3.25),(10.2,9.1,.1),"trim"))
-# ceiling light panels
+# ceiling light panels (glowing, so they read as lights from below)
+lamp = mat("lamp", "FFF6DC", .5)
+lamp_b = lamp.node_tree.nodes["Principled BSDF"]
+lamp_b.inputs["Emission Color"].default_value = lamp_b.inputs["Base Color"].default_value
+lamp_b.inputs["Emission Strength"].default_value = .85
 for x in (-2.3, 2.3):
-    parts.append(box((x,0,3.19),(1.4,.5,.04),"white"))
+    parts.append(box((x,0,3.19),(1.4,.5,.04),lamp))
+parts.append(box((0,0,-.12),(10.0,9.0,.03),"wood_d"))   # backing so the sky can't show between floorboards
 room = make("room", parts)
 
 # ---- desk: top 1.9 wide x .85 deep, front (sitter side) faces -Y ----
@@ -165,6 +172,92 @@ clock = make("clock", [loft("c",[((0,0,0),.28,.28),((0,-.05,0),.28,.28)],M["iron
 
 banana = make("banana", [loft("ban",[((-.10,0,.025),.012,.012),((-.055,0,.002),.027,.027),((0,0,-.008),.030,.030),((.055,0,.002),.027,.027),((.10,0,.030),.008,.008)],M["yellow"],7),
     tube([((-.10,0,.025),.008),((-.122,0,.045),.006)],"wood_d",5)])
+
+
+# ---------------- THE LAB: a second room behind the doorway ----------------
+for k, v, r in [("lfloor","2E2A45",.6), ("lfloor2","3D3860",.6), ("lwall","4A3F75",.9), ("neon_g","5CFFB0",.3), ("neon_p","FF5CC8",.3),
+                ("neon_b","58C8FF",.3), ("purple","7B4FD6",.5), ("ice","BDEBFF",.15), ("gold","F4C542",.25), ("cream","FFF3D6",.8), ("crust","C98B45",.9), ("lime","8BD43A",.5)]:
+    M[k] = mat(k, v, r)
+for k in ("neon_g","neon_p","neon_b"):
+    b_ = M[k].node_tree.nodes["Principled BSDF"]
+    b_.inputs["Emission Color"].default_value = b_.inputs["Base Color"].default_value
+    b_.inputs["Emission Strength"].default_value = 1.0
+parts = []
+for i in range(10):
+    for j in range(7):
+        parts.append(box((-4.5+i, -5.05-j, -.05), (1.0, 1.0, .1), "lfloor" if (i+j) % 2 else "lfloor2"))
+for c, sz in [((0,-11.6,1.6),(10.2,.1,3.2)), ((-5.05,-8.05,1.6),(.1,7.1,3.2)), ((5.05,-8.05,1.6),(.1,7.1,3.2)),
+              ((-1.30,-4.63,1.6),(7.6,.06,3.2)), ((4.70,-4.63,1.6),(.8,.06,3.2)), ((3.40,-4.63,2.84),(1.8,.06,.72))]:
+    parts.append(box(c, sz, "lwall"))
+parts.append(box((0,-8.1,3.25),(10.2,7.1,.1),"lwall"))
+for z, m in ((.10,"neon_p"), (2.75,"neon_g")):
+    parts += [box((0,-11.53,z),(10,.03,.05),m), box((-4.98,-8.1,z),(.03,6.9,.05),m), box((4.98,-8.1,z),(.03,6.9,.05),m)]
+for x in (-2.5, 2.5):
+    parts.append(box((x,-8.1,3.19),(.18,4.6,.04),"neon_b"))
+lab = make("lab", parts)
+
+pedestal = make("pedestal", [box((0,0,.04),(.62,.62,.08),"iron",bevel=.02), box((0,0,.45),(.40,.40,.76),"lgrey",bevel=.02),
+    box((0,0,.86),(.56,.56,.07),"iron",bevel=.015), box((0,-.205,.62),(.30,.012,.05),"neon_g")])
+
+# gadgets: grip at the origin, barrel pointing along +Y
+def gun(name, body_m, extra):
+    return make(name, [box((0,-.02,-.05),(.055,.07,.15),"iron",rot=('X',.25),bevel=.012), box((0,.07,.045),(.10,.30,.11),body_m,bevel=.03)] + extra)
+shrink_ray = gun("shrink_ray", "purple", [tube([((0,.20,.045),.035),((0,.33,.045),.022)],"steel",10)] +
+    [loft("r",[((0,y,.045),r,r),((0,y+.018,.045),r,r)],M["neon_p"],12) for y,r in ((.24,.070),(.29,.055),(.335,.040))] +
+    [flat((0,.05,.125),(.045,.06,.04),"neon_p")])
+freeze_ray = gun("freeze_ray", "white", [tube([((0,.20,.045),.05),((0,.34,.045),.07)],"ice",8), tube([((0,.0,.13),.045),((0,.15,.13),.045)],"neon_b",10)] +
+    [loft("ic",[((x,.34,.045+z),.020,.020),((x*1.5,.43,.045+z*1.5),.002,.002)],M["ice"],5) for x,z in ((.045,0),(-.045,0),(0,.045),(0,-.045))])
+grav_gun = gun("grav_gun", "orange", [flat((0,.14,.045),(.085,.085,.085),"iron"), flat((0,.27,.045),(.04,.04,.04),"neon_g")] +
+    [tube([((x*.07,.18,.045+z*.07),.016),((x*.12,.27,.045+z*.12),.014),((x*.05,.37,.045+z*.05),.008)],"steel",6) for x,z in ((0,1),(.87,-.5),(-.87,-.5))])
+balloon_gun = gun("balloon_gun", "red", [tube([((0,.20,.045),.045),((0,.30,.045),.085)],"yellow",12), flat((0,.31,.045),(.06,.05,.06),"blue"),
+    flat((0,.03,.15),(.05,.05,.065),"lime")])
+leaf_blower = make("leaf_blower", [box((0,-.02,.07),(.05,.17,.035),"black"), box((0,-.08,.03),(.04,.03,.09),"black"), box((0,.05,.03),(.04,.03,.09),"black"),
+    flat((0,0,-.07),(.11,.15,.10),"green"), flat((.10,0,-.07),(.025,.07,.07),"iron"),
+    tube([((0,.10,-.08),.062),((0,.34,-.09),.042),((0,.62,-.10),.05)],"iron",10), tube([((0,.60,-.10),.055),((0,.65,-.10),.055)],"orange",10)])
+# spring boxing glove, held like the other melee weapons (pointing up)
+parts = [tube([((0,0,-.14),.035),((0,0,.10),.030)],"black")]
+for k in range(34):
+    a0, a1 = k*1.05, (k+1)*1.05
+    parts.append(tube([((math.cos(a0)*.05, math.sin(a0)*.05, .10+k*.011),.012),((math.cos(a1)*.05, math.sin(a1)*.05, .10+(k+1)*.011),.012)],"steel",5))
+parts += [tube([((0,0,.47),.075),((0,0,.54),.08)],"white",10), flat((0,0,.66),(.17,.14,.16),"red"), flat((.15,0,.61),(.065,.07,.09),"red")]
+glove = make("glove", parts)
+
+# special throwables, centred on their own middle
+parts = [flat((0,0,-.012),(.038,.038,.022),"yellow")]
+for k in range(4):
+    a = k*math.pi/2 + .4
+    c, sn = math.cos(a), math.sin(a)
+    parts.append(loft("skin",[((0,0,0),.030,.012),((c*.09,sn*.09,-.012),.034,.007),((c*.17,sn*.17,-.02),.006,.003)],M["yellow"],6))
+parts.append(tube([((0,0,0),.012),((0,0,.045),.008)],"wood_d",5))
+peel = make("peel", parts)
+parts = [flat((0,0,0),(.095,.095,.095),"iron"), tube([((0,0,.085),.03),((0,0,.13),.03)],"steel",8)]
+for k in range(60):
+    z = 1 - 2*(k+.5)/60; r = math.sqrt(1-z*z); a = k*2.39996
+    parts.append(box((math.cos(a)*r*.094, math.sin(a)*r*.094, z*.094),(.03,.03,.03),["neon_p","neon_b","neon_g","glow","yellow"][k%5]))
+disco_bomb = make("disco_bomb", parts)
+parts = [tube([((0,0,-.11),.085),((0,0,.07),.085)],"yellow",10), tube([((0,0,.07),.06),((0,0,.095),.06)],"wood",10),
+         tube([((0,0,.093),.072),((0,0,.12),.072)],"iron",10), box((0,-.086,-.015),(.10,.004,.08),"white")]
+for k in range(3):
+    parts += [flat((-.03+k*.03,-.093,-.03+k*.025),(.016,.006,.012),"black")]
+bee_jar = make("bee_jar", parts)
+parts = [tube([((0,0,-.045),.11),((0,0,.0),.14)],"crust",14), tube([((0,0,.0),.13),((0,0,.03),.125)],"cream",14), flat((0,0,.04),(.095,.095,.055),"cream"),
+         flat((0,0,.10),(.03,.03,.028),"red")]
+pie = make("pie", parts)
+parts = []
+for k, dx in enumerate((-.045,0,.045)):
+    parts.append(loft("ban",[((dx*.2,0,.075),.016,.016),((dx,-.02,.02),.030,.030),((dx*1.5,-.015,-.045),.028,.028),((dx*1.9,.025,-.09),.009,.009)],M["yellow"],7))
+parts.append(tube([((0,0,.065),.02),((0,0,.11),.013)],"wood_d",6))
+bananas = make("bananas", parts)
+
+button_base = make("button_base", [box((0,0,.45),(.5,.5,.9),"yellow",bevel=.03), box((0,0,.92),(.58,.58,.05),"black",bevel=.015)] +
+    [box((-.18+k*.12,-.253,.45),(.05,.008,.55),"black",rot=None) for k in range(4)])
+button_cap = make("button_cap", [tube([((0,0,0),.17),((0,0,.06),.17)],"iron",16), tube([((0,0,.05),.13),((0,0,.11),.12)],"red",16), flat((0,0,.11),(.12,.12,.045),"red")])
+balloons = []
+for k, m in enumerate(("red","blue","yellow","lime","neon_p")):
+    balloons.append(make(f"balloon_{k}", [flat((0,0,.0),(.15,.15,.19),m), loft("knot",[((0,0,-.18),.012,.012),((0,0,-.215),.03,.03)],M[m],6)]))
+gold = chicken.copy(); gold.data = chicken.data.copy(); scene.collection.objects.link(gold); gold.name = "gold_chicken"
+gold.data.materials.clear(); gold.data.materials.append(M["gold"])
+for p_ in gold.data.polygons: p_.material_index = 0
 
 keep = [o for o in scene.collection.objects if o.type == 'MESH']
 bpy.context.view_layer.update()

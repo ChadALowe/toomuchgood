@@ -16,16 +16,22 @@ Everything is inside that one file.
 | E | Pick up |
 | Click or Space | Swing, or hold and release to throw |
 | Q | Put item back |
+| J or Tab | Discovery journal |
 | P / M | Pause / mute |
 
-The pig gets up when you hit her, get close, or wait about 20 seconds.
+The pig gets up when you hit her, get close, or spend about 45 seconds in the office.
 The gorilla ignores you unless you hit him. Knock out the pig to win, plus the gorilla if he has joined in.
+
+## The Lab
+
+A second room behind the office doorway is full of unusual items. There are 16 discoveries to find, and the
+in-game journal gives hints. Finding them all unlocks a reward. Progress is saved in your browser where it allows it.
 
 ## Project layout
 
 | Path | Contents |
 |---|---|
-| `src/` | Game code (three.js) and page layout. The ragdoll physics is in `pig.js` and is shared by both characters |
+| `src/` | Game code (three.js) and page layout. `pig.js` has the shared ragdoll physics, `lab.js` has the Lab effects and journal |
 | `blender/` | Python scripts that generate every model |
 | `models/` | Blender files (`.blend`) and game models (`.glb`) |
 | `build.py` | Packs code and models into `index.html` |
