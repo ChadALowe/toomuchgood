@@ -40,6 +40,7 @@ export const DISCOVERIES = [
   ['whoopee', 'Whoopee!', 'Some seats make a noise. So does the floor.'],
   ['bangers', 'Bangers!', 'A very long link of breakfast.'],
   ['treefall', 'Timber!', 'Everybody falls out of a tree eventually.'],
+  ['rump', 'Pin the tail on the pig', 'Throw something long and springy at someone who is already down.'],
 ];
 
 export const GADGETS = {

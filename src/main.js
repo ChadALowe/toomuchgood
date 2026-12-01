@@ -896,9 +896,9 @@ function throwHeld(power) {
 
 // joints that can be hit, with how big each one is
 const HITBOX = [['H',.22], ['C',.22], ['W',.29], ['P',.29], ['B',.2], ['elL',.12], ['elR',.12], ['knL',.17], ['knR',.17], ['anL',.12], ['anR',.12]];
-function touching(p, r) {
+function touching(p, r, downed = false) { // downed: someone who has been knocked out can still be hit (by something that wants them)
   for (const foe of foes) {
-    if (!foe.pose || foe.hp <= 0) continue;
+    if (!foe.pose || (foe.hp <= 0 && !(downed && foe.state === 'ko'))) continue;
     const extra = foe === ape ? 1.18 : 1;
     for (const [n, s] of HITBOX) if (foe.pose[n].distanceTo(p) < s*extra*foe.scale + r) return { foe, part: n };
   }
@@ -925,7 +925,7 @@ function updateItems(dt) {
       const p = it.obj.position, r = it.shot.r;
       if (office.strike(p, r, it.vel.length(), it.vel)) it.vel.multiplyScalar(.72);
       if (!it.hitPig && it.vel.length() > 3) {
-        const found = touching(p, r);
+        const found = touching(p, r, it.shot.rump);
         if (found && it.shot === THROWN[it.type]) { if (arms.hit(it, found)) break; }
         else if (found) {
           const where = found.part;

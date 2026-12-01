@@ -27,7 +27,7 @@ const gadgetShot = kind => ({ dmg: 4, knock: .3, r: .15, sound: 'smash', speed: 
 export const THROWN = {
   pan: { dmg: 15, knock: .9, r: .2, sound: 'clang', bounce: .85, ricochet: 2 },
   bat: { dmg: 5, knock: .25, r: .14, sound: 'thud', speed: 1.4, grav: .5 },
-  jelly: { dmg: 6, knock: .45, r: .15, sound: 'boing', speed: 1.3, grav: .5, bounce: .6 },
+  jelly: { dmg: 6, knock: .45, r: .15, sound: 'boing', speed: 1.3, grav: .5, bounce: .6, rump: true },
   fish: { dmg: 11, knock: .8, r: .22, sound: 'slap', speed: .8, flop: true },
   hammer: { dmg: 8, knock: .9, r: .2, sound: 'boing', bounce: .85, speed: .9, chain: 3 },
   glove: { dmg: 12, knock: 6, r: .18, sound: 'boing', launch: true },
@@ -43,7 +43,7 @@ export const THROWN = {
   trombone: { dmg: 6, knock: .7, r: .2, sound: 'clang', bounce: .6 },
   tickler: { dmg: 1, knock: .1, r: .12, sound: 'slap', speed: 1.2, grav: .5 },
   marrow: { dmg: 13, knock: 1, r: .17, sound: 'thud', speed: .75 },
-  sausage: { dmg: 5, knock: .3, r: .14, sound: 'slap', speed: 1.1, grav: .6 },
+  sausage: { dmg: 5, knock: .3, r: .14, sound: 'slap', speed: 1.1, grav: .6, rump: true },
 };
 const SOFT = { dmg: 0, knock: 0, r: .12, sound: 'thud', bounce: .3 }; // something that is just falling
 const METAL = ['pan', 'stapler', 'shrink_ray', 'freeze_ray', 'grav_gun', 'balloon_gun', 'leaf_blower', 'extinguisher'];
@@ -332,6 +332,26 @@ export function createArms(g) {
     g.SFX.boing(); g.say('GET IT OFF!'); g.game.hitMark = .18; lab.discover('plunger');
     return true;
   }
+  // pin the tail on the pig: a springy stick thrown at someone who is down on the floor goes in the rump and wobbles there
+  const rumped = [];
+  const OOPS = { pig: 'OINK! Not the BUM!', ape: 'OOH! OOH! AAAH!', man: 'OI! My BACKSIDE!' };
+  function stickInRump(it, f) {
+    it.state = 'rump'; it.t = 0; it.vel.set(0, 0, 0); it.obj.scale.setScalar(.9);
+    rumped.push({ it, f });
+    g.hurtPig(f, 6, .2, it.obj.position.clone(), V(0, 1, 0), 1.5);
+    g.SFX.boing(); g.tone(900, 300, .25, 'sine', .15); g.say(OOPS[f.id] ?? 'OOF!'); lab.discover('rump'); g.game.hitMark = .18;
+  }
+  function updateRumped() {
+    for (let i = rumped.length - 1; i >= 0; i--) {
+      const { it, f } = rumped[i];
+      if (it.state !== 'rump') { rumped.splice(i, 1); continue; }
+      if (!f.pose || (f.state !== 'ragdoll' && f.state !== 'ko')) { // they get up and it pops out
+        it.obj.scale.setScalar(1); drop(it, V(rand(-1, 1), 2.6, rand(-1, 1))); g.SFX.boing(); rumped.splice(i, 1); continue;
+      }
+      const out = f.pose.B.clone().sub(f.pose.P).normalize(); out.y += .5; out.normalize();
+      it.obj.position.copy(f.pose.B).addScaledVector(out, .1); it.obj.quaternion.setFromUnitVectors(UP, out);
+    }
+  }
   function magnetOn(it, foe) {
     it.state = 'magnet'; it.t = 0; it.vel.set(0, 0, 0);
     const field = { it, foe, t: 5.5, hum: 0, off: foe ? V(0, 0, .26) : null };
@@ -347,6 +367,7 @@ export function createArms(g) {
     if (it.struck.has(f.id)) return false;
     it.struck.add(f.id);
     if (s.misfire) { g.hurtPig(f, s.dmg, s.knock, p, it.vel, 2.5); misfire(it, s.misfire); if (it.state === 'flying') g.consume(it); return true; }
+    if (s.rump && (f.state === 'ragdoll' || f.state === 'ko')) { stickInRump(it, f); return true; }
     if (s.stick && stickTo(it, f)) { g.consume(it); return true; }
     if (s.magnet) { g.hurtPig(f, s.dmg, s.knock, p, it.vel, 2.5); magnetOn(it, f); return true; }
     if (s.ball) { if (ballHit(f, it, it.downed, it.vel)) it.vel.multiplyScalar(.8); return false; }
@@ -537,7 +558,7 @@ export function createArms(g) {
     }
     for (const it of g.items) if (it.type === 'slingshot' && it.obj.visible) { it.pull = (it.pull ?? 0) + ((using === it ? draw : 0) - (it.pull ?? 0))*Math.min(1, dt*(using === it ? 18 : 40)); drawBands(it, it.pull); }
     if (using?.type === 'trombone') blast(using, dt);
-    flyBands(dt); flyWaves(dt);
+    flyBands(dt); flyWaves(dt); updateRumped();
     if (using?.type === 'magnet') {
       const dir = g.forward();
       if ((puff -= dt) <= 0) { puff = .16; g.tone(110, 150, .16, 'sawtooth', .07); }
@@ -611,7 +632,7 @@ export function createArms(g) {
 
   function reset() {
     release();
-    live = []; fields = [];
+    live = []; fields = []; rumped.length = 0;
     for (const b of bandsFlying) scene.remove(b.m); bandsFlying.length = 0; for (const w of waves) scene.remove(w.m); waves.length = 0;
     for (const q of patches) scene.remove(q.group); patches = [];
     for (const q of puffs) scene.remove(q.m); puffs = [];

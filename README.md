@@ -62,7 +62,7 @@ The Settings button in the menu changes look speed, music and effects volume, sl
 
 ## The Lab
 
-A second room behind the office doorway is full of unusual items. There are 36 discoveries to find, and the
+A second room behind the office doorway is full of unusual items. There are 37 discoveries to find, and the
 in-game journal gives hints. Finding them all unlocks a reward. Progress is saved in your browser where it allows it.
 
 ## Project layout
