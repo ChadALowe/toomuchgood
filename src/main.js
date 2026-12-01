@@ -725,7 +725,6 @@ const hand = new THREE.Group(); handScene.add(hand);
 const fist = new THREE.Group();
 {
   const skin = new THREE.MeshStandardMaterial({ color: 0xd9a07c, flatShading: true });
-  const sleeve = new THREE.MeshStandardMaterial({ color: 0x33435e, flatShading: true });
   const piece = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); fist.add(o);
   };
@@ -737,9 +736,19 @@ const fist = new THREE.Group();
   }
   piece(new THREE.BoxGeometry(.028, .03, .07), skin, -.012, .052, .016, 0, .6, 0);
   piece(new THREE.CylinderGeometry(.033, .037, .09, 7), skin, .052, -.035, .07, 1.1, 0, .35);
-  piece(new THREE.CylinderGeometry(.045, .07, .4, 7), sleeve, .105, -.135, .255, 1.1, 0, .35);
 }
 hand.add(fist);
+// The sleeve is not part of the hand: it runs from the wrist back to a shoulder fixed near the camera,
+// so the arm stays out of the way however far the hand turns in a swing.
+const sleeveMesh = new THREE.Mesh(new THREE.CylinderGeometry(.045, .07, .4, 7), new THREE.MeshStandardMaterial({ color: 0x33435e, flatShading: true }));
+handScene.add(sleeveMesh);
+const SHOULDER = V(.2, -.35, .45), WRIST = V(.174, -.22, .088), armDir = V(), wristAt = V();
+function placeSleeve() {
+  wristAt.copy(WRIST).applyEuler(hand.rotation).add(hand.position);
+  armDir.copy(SHOULDER).sub(wristAt).normalize();
+  sleeveMesh.quaternion.setFromUnitVectors(V(0, 1, 0), armDir);
+  sleeveMesh.position.copy(wristAt).addScaledVector(armDir, .2);
+}
 let touch; // on-screen controls, set up once the game is ready
 function hold(it) {
   grab.setDown(); lab.release(); arms.release(); player.charge = -1; player.swing = 0;
@@ -970,7 +979,7 @@ function updatePlayer(dt) {
   if (it?.type === 'glove') { const u = player.swing > 0 ? 1 - player.swing/it.def.time : 0; it.obj.scale.set(.56, .56*(1 + Math.max(0, Math.sin(clamp((u - .25)/.45, 0, 1)*Math.PI))*1.1), .56); }
   pos.x *= clamp(handCam.aspect/1.35, .5, 1);
   if (touch.on() && handCam.aspect < 1) pos.y += .13; // above the buttons
-  hand.position.copy(pos); hand.rotation.copy(rot);
+  hand.position.copy(pos); hand.rotation.copy(rot); placeSleeve();
 }
 function swingHit(it) {
   const dir = forward(), eye = camera.position;
