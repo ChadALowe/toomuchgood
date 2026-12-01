@@ -8,6 +8,7 @@ import { createGrab } from './grab.js';
 import { createFeel, DEFAULTS } from './feel.js';
 import { createTouch } from './touch.js';
 import { createJelly } from './jelly.js';
+import { createPinFx } from './pinfx.js';
 const G = { value: 1 }; // gravity multiplier
 let lab, arms, office, grab;
 const feel = createFeel();
@@ -403,11 +404,20 @@ function manSit(t) {
     hands: { L: V(.17, .80 + twitch, .50), R: V(-.17, .80, .46) }, elbowPole: { L: V(1, -.2, .2), R: V(-1, -.2, .2) },
     feet: { L: V(.17, .17, .38), R: V(-.17, .17, .41) }, kneePole: V(0, 1, .6) });
 }
-// on all fours with the rump in the air, wriggling
+// on all fours with the rump in the air, wriggling (more when pushed, tickled or sat on a cushion)
 function pinnedPose(f, t) {
-  const wob = Math.max(0, f.wob ?? 0), wig = Math.sin(t*(7 + wob*14))*(1 + wob*2.5);
-  return makePose({ rig: f.rig, hipY: .62 + Math.abs(Math.sin(t*3.5))*.015, lean: 1.38, twist: wig*.12, headPitch: .35 + Math.sin(t*5)*.1 - wob*.3, rawHands: true,
-    hands: { L: V(.22, .05, .62 + wig*.03), R: V(-.22, .05, .62 - wig*.03) }, feet: { L: V(.2, .09, -.3), R: V(-.2, .09, -.3) }, kneePole: V(0, -.3, 1) });
+  const wob = Math.max(0, f.wob ?? 0), gig = f.giggle > 0 ? 1 : 0, mun = f.munch > 0;
+  const wig = Math.sin(t*(7 + wob*14 + gig*9))*(1 + wob*2.5 + gig*2);
+  const rHand = mun ? V(-.2, .5 + Math.abs(Math.sin(t*7))*.07, .42) : V(-.22, .05, .62 - wig*.03);
+  return makePose({ rig: f.rig, hipY: .62 + Math.abs(Math.sin(t*3.5))*.015 + gig*Math.abs(Math.sin(t*15))*.035, lean: 1.38, twist: wig*.12,
+    headPitch: mun ? .05 + Math.abs(Math.sin(t*7))*.1 : .35 + Math.sin(t*5)*.1 - wob*.3, rawHands: true,
+    hands: { L: V(.22, .05, .62 + wig*.03), R: rHand }, feet: { L: V(.2, .09, -.3), R: V(-.2, .09, -.3) }, kneePole: V(0, -.3, 1) });
+}
+// the gorilla, laughing and pointing at somebody who is stuck
+function gawkPose(t) {
+  const sh = Math.sin(t*17)*.014;
+  return ape_({ hipY: .84 + sh, lean: .14, headPitch: -.42 + Math.sin(t*17)*.05, rawHands: true,
+    hands: { L: V(.3, .82 + sh*2, .4), R: V(-.34, 1.12, .92 + Math.sin(t*5)*.04) }, elbowPole: { L: V(1, -.3, -.3), R: V(-1, .2, .3) } });
 }
 function manYawn(t) { // a long stretch
   const u = Math.min(t/2.4, 1), s = Math.sin(u*Math.PI);
@@ -447,7 +457,8 @@ function resetPig(pig) {
   lab.resetFoe(pig);
   Object.assign(pig, { pos: pig.seat.clone(), yaw: pig.homeYaw, hp: pig.maxHp, angry: false, poise: 0, headYaw: 0, phase: 0, cooldown: 1,
     flinch: V(), flinchVel: V(), flinchAt: V(), pose: null, prevPose: null, vel: {}, idle: 0, armour: 0, hitDone: false,
-    attack: null, chargeDir: V(), from: null, phoneBack: 0, chairVel: V(), chairHit: false, chairUsed: false });
+    attack: null, chargeDir: V(), from: null, phoneBack: 0, chairVel: V(), chairHit: false, chairUsed: false,
+    wob: 0, giggle: 0, munch: 0, depth: 0, gawking: false, pinT: 0 });
   setPig(pig, 'sit');
   pig.chair.position.copy(pig.chairHome); pig.chair.rotation.y = pig.homeYaw; pig.body.lastHead = null; pig.halo.visible = false;
   if (pig.hasPhone) { thrownPhone.active = false; phoneObj.visible = true; }
@@ -481,7 +492,7 @@ function knockOffChair(pig, point, impulse, force) {
 function hurtPig(pig, dmg, knock, point, dir, force) {
   if (pig.hp <= 0 || game.mode !== 'play') return false;
   if (pig.state === 'pinned') { // stuck on the floor: they can be hurt but not knocked about
-    pig.hp = Math.max(0, pig.hp - dmg*.5); pig.angry = true; spark(point); game.hitMark = .18; pig.cry();
+    pig.hp = Math.max(0, pig.hp - dmg*.5); pig.angry = true; spark(point); game.hitMark = .18; pig.cry(); arms.jolt(pig, dmg >= 8 ? 1.1 : .6);
     if (pig.hp <= 0) { feel.impact(.12); feel.slowmo(1.6); pig.doll.start(pig.pose, pig.vel); setPig(pig, 'ko'); pig.halo.visible = true; checkWin(); }
     else if (dmg >= 12) feel.impact(.075);
     return true;
@@ -559,6 +570,7 @@ function updatePig(pig, dt) {
   switch (pig.state) {
     case 'sit':
       if (player.pos.z < 4.5) pig.idle += dt; local = sitting(pig.t);
+      if (isApe && !pig.angry && pig.hp > 0 && pig.t > 1.5 && game.mode === 'play' && foes.some(f => f !== pig && f.state === 'pinned')) { pig.gawking = false; setPig(pig, 'gawk'); say('Ooh? Ooh ooh?'); }
       // only the pig gets cross on her own; the gorilla carries on working until you hit him
       if (pig.hasPhone && game.mode === 'play' && ((dist < 2.1 && player.pos.z < 4.5) || pig.idle > 45)) provoke(pig, dist < 2.1 ? 'Do you MIND? OINK!' : "Right. That's it!");
       break;
@@ -622,10 +634,47 @@ function updatePig(pig, dt) {
       }
       break;
     }
-    case 'pinned': // stuck on the floor until somebody pulls the stick out
-      pig.wob = Math.max(0, (pig.wob ?? 0) - dt); local = pinnedPose(pig, pig.t); wantHead = 0;
+    case 'pinned': { // stuck on the floor until somebody pulls the stick out
+      pig.wob = Math.max(0, (pig.wob ?? 0) - dt);
+      if ((pig.giggle = Math.max(0, (pig.giggle ?? 0) - dt)) > 0 && (pig.laughT = (pig.laughT ?? 0) - dt) <= 0) { pig.laughT = .42; tone(520 + Math.random()*320, 820, .12, 'square', .08); }
+      if (pig.munch > 0) { pig.munch -= dt; if ((pig.chewT = (pig.chewT ?? 0) - dt) <= 0) { pig.chewT = .38; noise(.06, 900, .12); } if (pig.munch <= 0) say('*burp*'); }
+      // walking into somebody who is stuck makes the stick boing
+      if (game.mode === 'play' && (pig.bumpT = (pig.bumpT ?? 0) - dt) <= 0 && dist < .8 && (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp)) {
+        pig.bumpT = .6; arms.jolt(pig, .9); SFX.boing(); pig.wob = Math.max(pig.wob, .35);
+      }
+      local = pinnedPose(pig, pig.t); wantHead = 0;
       if (pig.t % 1.7 < dt) pig.cry();
       break;
+    }
+    case 'gawk': { // down out of the tree to stand and laugh at somebody who is stuck
+      const target = foes.find(f => f !== pig && f.state === 'pinned');
+      if (pig.angry || pig.hp <= 0) { setPig(pig, 'chase'); local = stand(pig.t); break; }
+      if (!target && pig.t > .3) { say('Heh heh. Back to work.'); setPig(pig, 'return'); local = stand(pig.t); break; }
+      const SIT = 1.1, DN = 1.8, t = pig.t;
+      if (t < SIT) { // off the branch and on to the trunk
+        const v = ease(t/SIT), d = Math.atan2(Math.sin(pig.homeYaw - Math.PI), Math.cos(pig.homeYaw - Math.PI));
+        pig.pos.set(lerp(pig.seat.x, CLIMB.x, v), lerp(pig.seat.y, .95, v), lerp(pig.seat.z, CLIMB.z, v)); pig.yaw = Math.PI + d*(1 - v);
+        local = blendPose(apeSit(t), apeClimb(0), v); wantHead = 0;
+      } else if (t < SIT + DN) { // down the trunk
+        const u = (t - SIT)/DN; pig.pos.set(CLIMB.x, (1 - ease(u))*.95, CLIMB.z); pig.yaw = Math.PI; local = apeClimb((SIT + DN - t)*6.5); wantHead = 0;
+      } else {
+        const away = V(CLIMB.x - target.pos.x, 0, CLIMB.z - target.pos.z).normalize();
+        const spot = target.pos.clone().addScaledVector(away, 1.9); spot.y = 0;
+        const gap = Math.hypot(spot.x - pig.pos.x, spot.z - pig.pos.z);
+        pig.pos.y = 0;
+        if (gap > .3 && !pig.gawking) {
+          const goal = world.route(pig.pos, spot), way = V(goal.x - pig.pos.x, 0, goal.z - pig.pos.z);
+          turnTo(pig, Math.atan2(way.x, way.z), 5, dt); pig.pos.addScaledVector(way.normalize(), 1.7*dt); world.walk(pig.pos, .34);
+          pig.phase += dt*6.5; local = walking(pig.phase, 0, pig.t); wantHead = 0;
+        } else {
+          if (!pig.gawking) { pig.gawking = true; lab.discover('gawk'); say('OO OO OO OO OO!'); }
+          turnTo(pig, Math.atan2(target.pos.x - pig.pos.x, target.pos.z - pig.pos.z), 6, dt);
+          local = gawkPose(pig.t); wantHead = 0;
+          if ((pig.laughT = (pig.laughT ?? 0) - dt) <= 0) { pig.laughT = .5; SFX.grunt(); }
+        }
+      }
+      break;
+    }
     case 'yawn': // the man stretches, rubs his eyes and goes back to bed… his desk
       if (pig.angry) { setPig(pig, 'chase'); local = stand(pig.t); break; }
       local = manYawn(pig.t); wantHead = 0;
@@ -690,7 +739,7 @@ function updatePig(pig, dt) {
   }
 
   // anyone who ends up off their branch comes down to the floor
-  if (pig.pos.y > 0 && !['sit', 'notice', 'standup', 'climb', 'ragdoll', 'ko', 'carried', 'getup', 'frozen'].includes(pig.state)) pig.pos.y = Math.max(0, pig.pos.y - 6*dt);
+  if (pig.pos.y > 0 && !['sit', 'notice', 'standup', 'climb', 'gawk', 'ragdoll', 'ko', 'carried', 'getup', 'frozen'].includes(pig.state)) pig.pos.y = Math.max(0, pig.pos.y - 6*dt);
   if (local) {
     if (lab.moon() && !SEATED.includes(pig.state)) for (const n of NAMES) local[n].y += Math.abs(Math.sin(pig.t*3.2))*.22;
     const target = toWorld(local, pig.pos, pig.yaw, pig.scale);
@@ -716,7 +765,7 @@ function updatePig(pig, dt) {
     }
   }
   pig.headYaw = lerp(pig.headYaw, wantHead, 1 - Math.exp(-8*dt));
-  pig.body.apply(shown, pig.headYaw, pig.state === 'frozen' ? 0 : dt);
+  pig.body.apply(shown, pig.headYaw, pig.state === 'frozen' ? 0 : dt); pinFx.update(pig, dt);
   if (pig.halo.visible) { pig.halo.position.copy(shown.H).add(V(0,(isApe ? .55 : .42)*pig.scale,0)); pig.halo.rotation.y += dt*3; }
   if (pig.hasPhone) updatePhone(pig, dt, shown);
   updateChair(pig, dt);
@@ -1075,7 +1124,7 @@ function swingHit(it) {
     SFX[it.def.sound]();
     if (it.type === 'glove') { lab.discover('punch'); target.flung = { speed: 8, time: 1.5 }; say('POW!'); }
     if (it.def.tickle && target.hp > 0) { // too busy giggling to hit you
-      lab.discover('tickle'); target.cooldown = Math.max(target.cooldown, 4);
+      lab.discover('tickle'); target.cooldown = Math.max(target.cooldown, 4); if (target.state === 'pinned') arms.tickle(target);
       say(['Hee hee hee! Stop it!', 'Not the feathers! Hahaha!', 'Oh no… I\'m… HAHAHA!'][Math.floor(Math.random()*3)]);
     }
     if (it.def.bangers) lab.discover('bangers');
@@ -1084,8 +1133,9 @@ function swingHit(it) {
 
 lab = createLab({ scene, camera, V, clamp, rand, player, foes, pig, ape, G, game: null, HITBOX, world, debris,
   prop, tone, noise, SFX, spark, burst, say: t => say(t), hurtPig, hurtPlayer: (...a) => hurtPlayer(...a), knockdown, setPig, provoke, resetItem, touching,
-  forward, clear, checkWin });
+  forward, clear, checkWin, jolt: (f, a) => arms.jolt(f, a), consume });
 lab.setGolden(goldItem);
+const pinFx = createPinFx({ scene });
 office = createOffice({ scene, V, clamp, rand, player, foes, prop, spark, burst, SFX, tone, noise, say: t => say(t), discover: id => lab.discover(id),
   clear, G, items, puddle: (x, z, life) => arms.puddle(x, z, life) });
 smashable.monitor.forEach(office.monitor); smashable.keyboard.forEach(office.keyboard); smashable.plant.forEach(office.plant); smashable.mug.forEach(office.mug);
@@ -1107,7 +1157,7 @@ touch = createTouch({ canvas: renderer.domElement, playing: () => game.mode === 
   pause: () => pause(), journal: () => toggleJournal() });
 function say(text) { $('msg').textContent = text; $('msg').style.opacity = 1; game.msgT = 1.8; }
 function reset() {
-  grab.reset(); lab.reset(); arms.reset(); office.reset(); feel.reset();
+  grab.reset(); lab.reset(); arms.reset(); pinFx.clear(); office.reset(); feel.reset();
   items.forEach(it => { it.scattered = false; resetItem(it); });
   debris.forEach(d => scene.remove(d.o)); debris.length = 0;
   Object.assign(player, { yaw: .04, pitch: -.2, hp: 100, held: null, swing: 0, charge: -1, shake: 0, fall: 0 });
@@ -1182,7 +1232,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyE') interact();
-  if (e.code === 'KeyR') arms.pushIt();
+  if (e.code === 'KeyR' && !arms.loadBanana()) arms.pushIt();
   if (e.code === 'KeyQ') drop();
   if (e.code === 'Space') actionDown();
   if (e.code === 'KeyF') throwDown();
@@ -1257,7 +1307,7 @@ function touchButtons(playing, catching, pressing, carrying, body, target, pulli
     grab: carrying ? 'Put down' : h && near && !pressing ? near : '', toss: pulling && !h ? 'Push in' : !carrying && h && !plain ? 'Throw' : '', drop: !carrying && h ? 'Put back' : '' });
 }
 function separate() { // the two of them can't stand inside each other
-  const busy = f => [...SEATED, ...LIMP, 'getup', 'frozen', 'eat', 'climb', 'yawn'].includes(f.state);
+  const busy = f => [...SEATED, ...LIMP, 'getup', 'frozen', 'eat', 'climb', 'yawn', 'pinned', 'gawk'].includes(f.state);
   for (let i = 0; i < foes.length; i++) for (let j = i + 1; j < foes.length; j++) {
     const a = foes[i], b = foes[j];
     if (busy(a) || busy(b)) continue;
@@ -1272,7 +1322,7 @@ function update(dt) {
   game.time += dt;
   game.flash = Math.max(0, game.flash - dt*1.6); game.hitMark -= dt;
   if (game.msgT > 0 && (game.msgT -= dt) <= 0) $('msg').style.opacity = 0;
-  updatePlayer(dt); grab.update(dt); foes.forEach(f => updatePig(f, dt)); separate(); updateZeds(dt); updateItems(dt); for (const it of items) if (it.jelly && it.obj.visible) it.jelly.update(dt, player.held === it); lab.update(dt); arms.update(dt); office.update(dt, game.time);
+  updatePlayer(dt); grab.update(dt); foes.forEach(f => updatePig(f, dt)); separate(); updateZeds(dt); pinFx.tick(dt); updateItems(dt); for (const it of items) if (it.jelly && it.obj.visible) it.jelly.update(dt, player.held === it); lab.update(dt); arms.update(dt); office.update(dt, game.time);
   if (game.endT > 0 && (game.endT -= dt) <= 0) { document.exitPointerLock?.(); showPanel(game.mode); }
   hud();
 }

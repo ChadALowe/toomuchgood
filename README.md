@@ -30,6 +30,7 @@ Anything you hold can be thrown. You can pick it up where it lands; if you leave
 The jelly stick is as long as the bat but bends on springs: it whips round when you swing it, wobbles when you stop and flops about when thrown.
 The novelty rack: a **rubber band slingshot** (hold to stretch, let go to fire; bands ricochet), a **trombone** (hold to play: look up and down to change the note, and stand well back), **The Tickler** (a feather duster that leaves people too busy giggling to hit you), a **Massive Marrow**, and a **String of Sausages** that whips about on springs like the jelly stick.
 Throw the jelly stick or the sausages at someone who is down and it lodges in their rump. A foe who is still in the fight ends up pinned on all fours, wriggling, until you walk up and press E to pull it out (or R to push it in further: three pushes, each worse than the last). If you leave it they work it loose after a while, and once it is out they get up and come for you.
+While someone is pinned their face goes red, steam comes out of their ears, and the pig's curly tail spins like a propeller as you push the stick in (the moan climbs with every push). Walk into them, hit them or drop a **whoopee cushion** by them and the stick boings about. A **Tickler** makes them giggle and thrash, which works the stick out faster. A second stick (the sausages) will fan out beside the first. Load a bunch of bananas into the **slingshot** with R and fire them at a pinned gorilla, who will happily eat them where he lies. And the gorilla climbs down from his tree to laugh and point at anyone else who is stuck, leaving his laptop for a while.
 A **pillow** (on the armchair) sends an angry man back to sleep, and a **whoopee cushion** (on the filing cabinet) makes a noise when anyone steps on it.
 Weapons behave differently in the air, and a thrown Lab gadget breaks and misfires on everyone nearby, **including you**.
 
@@ -63,7 +64,7 @@ The Settings button in the menu changes look speed, music and effects volume, sl
 
 ## The Lab
 
-A second room behind the office doorway is full of unusual items. There are 37 discoveries to find, and the
+A second room behind the office doorway is full of unusual items. There are 41 discoveries to find, and the
 in-game journal gives hints. Finding them all unlocks a reward. Progress is saved in your browser where it allows it.
 
 ## Project layout

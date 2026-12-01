@@ -13,7 +13,7 @@ export const TOOLS = {
   extinguisher: { label: 'Fire Extinguisher', mystery: 'red canister', how: 'hold click to spray' },
   umbrella: { label: 'Umbrella', mystery: 'rainy day thing', how: 'hold click to open and block' },
   magnet: { label: 'Giant Magnet', mystery: 'horseshoe thing', how: 'hold click to pull metal' },
-  slingshot: { label: 'Rubber Band Slingshot', how: 'hold click to stretch, release to fire' },
+  slingshot: { label: 'Rubber Band Slingshot', how: 'hold click to stretch, release to fire · R loads a nearby banana' },
   trombone: { label: 'Trombone', how: 'hold click to play · look up and down to change the note' },
 };
 // weapons you swing, found on the second rack
@@ -120,12 +120,27 @@ export function createArms(g) {
     });
     it.pouch.position.copy(at); it.ammo.position.copy(at).add(V(0, .02, 0)); it.ammo.rotation.set(Math.PI/2, 0, 0); it.ammo.visible = pull > .08;
   }
-  function shoot(power) {
+  // R with the slingshot in your hand loads a bunch of bananas from nearby
+  function loadBanana() {
+    const sling = player.held;
+    if (!sling || sling.type !== 'slingshot') return false;
+    if (sling.loaded) { g.say('Already loaded with bananas!'); return true; }
+    let best = null, bd = 3.2;
+    for (const it of g.items) if (it.type === 'bananas' && it.state === 'rest' && it.obj.visible) { const d = it.obj.position.distanceTo(player.pos); if (d < bd) { bd = d; best = it; } }
+    if (!best) { g.say('No bananas close enough to load'); return true; }
+    best.state = 'loaded'; best.obj.visible = false; sling.loaded = best; g.tone(500, 900, .12, 'triangle', .12); g.say('Banana loaded!');
+    return true;
+  }
+  function shoot(power, sling) {
     const dir = g.forward().add(V(rand(-.012, .012), rand(.01, .04), rand(-.012, .012))).normalize();
-    const m = new THREE.Mesh(bandGeo, bandMat); m.position.copy(muzzle()); scene.add(m);
-    bandsFlying.push({ m, v: dir.multiplyScalar(11 + 15*power), power, life: 2.6, bounces: 0, spin: V(rand(-14, 14), rand(-14, 14), rand(-14, 14)) });
+    const banana = sling?.loaded ?? null;
+    const m = banana ? banana.obj : new THREE.Mesh(bandGeo, bandMat);
+    if (banana) { sling.loaded = null; banana.state = 'shot'; m.visible = true; m.scale.setScalar(.7); }
+    m.position.copy(muzzle()); if (!banana) scene.add(m);
+    bandsFlying.push({ m, item: banana, v: dir.multiplyScalar(11 + 15*power), power, life: 2.6, bounces: 0, spin: V(rand(-14, 14), rand(-14, 14), rand(-14, 14)) });
     g.tone(1500, 260, .14, 'triangle', .16); g.noise(.05, 3500, .18); player.kick = .6;
   }
+  const landBanana = b => { if (!b.item || b.item.state !== 'shot') return; b.item.obj.scale.setScalar(1); drop(b.item, V(0, 0, 0)); b.item = null; };
   function flyBands(dt) {
     for (let i = bandsFlying.length - 1; i >= 0; i--) {
       const b = bandsFlying[i]; b.life -= dt;
@@ -133,6 +148,11 @@ export function createArms(g) {
       for (let k = 0; k < steps && !dead; k++) {
         const was = b.m.position.clone(); b.v.y -= 3.4*g.G.value*h; b.m.position.addScaledVector(b.v, h);
         const found = g.touching(b.m.position, .13);
+        if (found && b.item) { // a banana: gorillas eat it, everyone else just gets a bonk
+          if (lab.feed(found.foe)) { g.consume(b.item); b.item = null; g.tone(700, 1100, .1, 'triangle', .15); }
+          else { g.hurtPig(found.foe, 2, .15, b.m.position.clone(), b.v, 1); landBanana(b); }
+          dead = true; break;
+        }
         if (found && g.hurtPig(found.foe, (2 + 6*b.power)*(found.part === 'H' ? 1.5 : 1), .3 + .35*b.power, b.m.position.clone(), b.v, 2)) {
           g.tone(1900, 700, .1, 'triangle', .16); g.spark(b.m.position.clone()); lab.discover('ping'); g.game.hitMark = .15; dead = true; break;
         }
@@ -144,7 +164,7 @@ export function createArms(g) {
         }
       }
       b.m.rotation.x += b.spin.x*dt; b.m.rotation.y += b.spin.y*dt;
-      if (dead) { scene.remove(b.m); bandsFlying.splice(i, 1); }
+      if (dead) { if (b.item) landBanana(b); else scene.remove(b.m); bandsFlying.splice(i, 1); }
     }
   }
   // ----- trombone -----
@@ -185,7 +205,7 @@ export function createArms(g) {
   }
   // fire is true when you let go of the button on purpose (not when something takes the weapon away)
   function release(fire = false) {
-    if (using?.type === 'slingshot' && fire && draw > .12) shoot(draw);
+    if (using?.type === 'slingshot' && fire && draw > .12) shoot(draw, using);
     if (using?.type === 'slingshot') draw = 0;
     if (!using) return;
     if (using.type === 'umbrella') showCanopy(using, false);
@@ -339,35 +359,46 @@ export function createArms(g) {
   function stickInRump(it, f) {
     it.state = 'rump'; it.t = 0; it.vel.set(0, 0, 0); it.obj.scale.setScalar(.9);
     if ((f.state === 'ragdoll' || f.state === 'getup') && f.hp > 0) { // pin them where they lie, rump towards you
-      const P = f.pose.P; f.pos.set(P.x, 0, P.z); world.walk(f.pos, .38); f.flung = null;
+      const P = f.pose.P; f.pos.set(P.x, 0, P.z); world.walk(f.pos, .38); f.flung = null; f.pinT = 0;
       f.yaw = Math.atan2(player.pos.x - f.pos.x, player.pos.z - f.pos.z) + Math.PI; g.setPig(f, 'pinned');
     }
-    rumped.push({ it, f, t: 0, depth: 0 });
+    const slot = rumped.filter(r => r.f === f).length; // a second stick fans out beside the first
+    rumped.push({ it, f, t: 0, depth: 0, slot, jolt: 0 });
+    if (slot >= 1) { lab.discover('twofer'); g.say('TWO?! OH, COME ON!'); }
     g.hurtPig(f, 6, .2, it.obj.position.clone(), V(0, 1, 0), 1.5);
-    g.SFX.boing(); g.tone(900, 300, .25, 'sine', .15); g.say(OOPS[f.id] ?? 'OOF!'); lab.discover('rump'); g.game.hitMark = .18;
+    if (!slot) g.say(OOPS[f.id] ?? 'OOF!');
+    g.SFX.boing(); g.tone(900, 300, .25, 'sine', .15); lab.discover('rump'); g.game.hitMark = .18;
   }
   // the stick comes out: it pops free and the foe, if pinned, gets up
   function popOut(r, say) {
     const { it, f } = r;
     it.obj.scale.setScalar(1); drop(it, V(rand(-1, 1), 3, rand(-1, 1))); g.SFX.boing(); g.tone(300, 1100, .18, 'sine', .2);
     rumped.splice(rumped.indexOf(r), 1);
-    if (f.state === 'pinned' && f.pose) {
+    if (f.state === 'pinned' && f.pose && !rumped.some(o => o.f === f)) {
       f.from = {}; for (const n in f.pose) f.from[n] = f.pose[n].clone();
       f.pos.set(f.pose.P.x, 0, f.pose.P.z); f.angry = true; g.setPig(f, 'getup'); f.scream(); if (say) g.say(say);
     }
   }
   const stuckStates = ['ragdoll', 'ko', 'pinned'];
   function updateRumped(dt) {
+    for (const r of rumped) r.f.depth = 0;
+    for (const r of rumped) r.f.depth = Math.max(r.f.depth, r.depth);
     for (let i = rumped.length - 1; i >= 0; i--) {
       const r = rumped[i], { it, f } = r; r.t += dt;
       if (it.state !== 'rump') { rumped.splice(i, 1); continue; }
       if (!f.pose || !stuckStates.includes(f.state) || (f.state === 'pinned' && r.t > 16)) { popOut(r); continue; } // they get up, or work it loose
       const out = f.pose.B.clone().sub(f.pose.P).normalize(); out.y += .5; out.normalize();
       if (f.state === 'pinned') out.set(-Math.sin(f.yaw), .55, -Math.cos(f.yaw)).normalize(); // out of the back, angled up
+      if (r.slot) out.applyAxisAngle(UP, (r.slot % 2 ? 1 : -1)*(.3 + .12*r.slot));
       // the rounded end goes in and the handle sticks out
       const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .06 - r.depth*.07;
       it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.position.y += .17; // in between the cheeks, not under them
       it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
+      if (r.jolt > .01) { // it boings about when somebody bumps, hits or sits on them
+        r.jolt = Math.max(0, r.jolt - dt*1.3);
+        const axis = out.clone().cross(UP).normalize(), ang = r.jolt*Math.sin(r.t*36)*.55;
+        it.obj.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, ang));
+      }
     }
   }
   // the stick you are looking at, if it is in someone and close enough to grab
@@ -384,14 +415,21 @@ export function createArms(g) {
     return null;
   }
   // push it in further: it goes a bit deeper each time (three pushes) and they are not happy about it
-  const SHRIEK = { pig: ['OINK!', 'EEEEK!', 'SQUEEEEEE!'], ape: ['OOH!', 'OOH! OOH!', 'AAAAAAH!'], man: ['Oi!', 'OI! STOP IT!', 'YEEEOW!'] };
+  const SHRIEK = { pig: ['Ooooh!', 'Ooooooh!!', 'OOOOOOOH!!!'], ape: ['OOH!', 'OOH! OOH!', 'AAAAAAH!'], man: ['Oi!', 'OI! STOP IT!', 'YEEEOW!'] };
   function pushIn(r) {
     const { f } = r;
     if (r.depth >= 3) { g.say('It won\'t go any further!'); g.SFX.boing(); return; }
     r.depth++; f.wob = .7;
-    g.tone(300 + r.depth*150, 900 + r.depth*200, .22, 'sine', .2); g.SFX.boing(); f.cry();
+    const lo = 260 + r.depth*70, hi = 420 + r.depth*230; // the moan climbs the deeper it goes
+    g.tone(lo, hi, .35 + r.depth*.12, 'sine', .22); g.tone(lo*1.5, hi*1.5, .3 + r.depth*.1, 'triangle', .07, .03); g.SFX.boing(); r.jolt = 1;
     g.say((SHRIEK[f.id] ?? ['OOF!', 'OOF!', 'OOF!'])[r.depth - 1]); g.game.hitMark = .18;
     g.hurtPig(f, 3, 0, f.pose.B.clone(), V(0, 1, 0), 1);
+  }
+  const jolt = (f, amt = 1) => { for (const r of rumped) if (r.f === f) r.jolt = Math.max(r.jolt, amt); };
+  // a tickle makes them thrash about and work the stick loose faster
+  function tickle(f) {
+    f.giggle = 2.6; for (const r of rumped) if (r.f === f) { r.t += 4; r.jolt = Math.max(r.jolt, .6); }
+    lab.discover('hoot');
   }
   const pushIt = () => { const r = pullable(); if (r) pushIn(r); return !!r; };
   const pullOut = r => popOut(r, ({ pig: 'SQUEEEE! RIGHT! THAT DOES IT!', ape: 'RAAAAH!', man: 'Right, that\'s it!' })[r.f.id]);
@@ -410,7 +448,7 @@ export function createArms(g) {
     if (it.struck.has(f.id)) return false;
     it.struck.add(f.id);
     if (s.misfire) { g.hurtPig(f, s.dmg, s.knock, p, it.vel, 2.5); misfire(it, s.misfire); if (it.state === 'flying') g.consume(it); return true; }
-    if (s.rump && (f.state === 'ragdoll' || f.state === 'getup' || f.state === 'ko')) { stickInRump(it, f); return true; }
+    if (s.rump && (f.state === 'ragdoll' || f.state === 'getup' || f.state === 'ko' || f.state === 'pinned')) { stickInRump(it, f); return true; }
     if (s.stick && stickTo(it, f)) { g.consume(it); return true; }
     if (s.magnet) { g.hurtPig(f, s.dmg, s.knock, p, it.vel, 2.5); magnetOn(it, f); return true; }
     if (s.ball) { if (ballHit(f, it, it.downed, it.vel)) it.vel.multiplyScalar(.8); return false; }
@@ -675,7 +713,7 @@ export function createArms(g) {
 
   function reset() {
     release();
-    live = []; fields = []; rumped.length = 0;
+    live = []; fields = []; rumped.length = 0; for (const it of g.items) if (it.loaded) it.loaded = null;
     for (const b of bandsFlying) scene.remove(b.m); bandsFlying.length = 0; for (const w of waves) scene.remove(w.m); waves.length = 0;
     for (const q of patches) scene.remove(q.group); patches = [];
     for (const q of puffs) scene.remove(q.m); puffs = [];
@@ -684,6 +722,6 @@ export function createArms(g) {
     for (const f of foes) f.tripCool = 0;
   }
 
-  return { puddle: (x, z, life) => addPatch(x, z, wetMat, life), attach: game => { g.game = game; }, press, release, pullable, pullOut, pushIt, roll, launch, hit, surface, orient, update, reset, blocks, tryCatch, catchable, eye, speed, stunned, tint, shielding, fx,
+  return { puddle: (x, z, life) => addPatch(x, z, wetMat, life), attach: game => { g.game = game; }, press, release, pullable, pullOut, pushIt, jolt, tickle, loadBanana, roll, launch, hit, surface, orient, update, reset, blocks, tryCatch, catchable, eye, speed, stunned, tint, shielding, fx,
     patches: () => patches.length, live: () => live.map(l => l.kind), fields: () => fields.length };
 }

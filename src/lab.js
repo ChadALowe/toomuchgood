@@ -41,6 +41,10 @@ export const DISCOVERIES = [
   ['bangers', 'Bangers!', 'A very long link of breakfast.'],
   ['treefall', 'Timber!', 'Everybody falls out of a tree eventually.'],
   ['rump', 'Pin the tail on the pig', 'Throw something long and springy at someone who is already down.'],
+  ['twofer', 'Double trouble', 'If one will not do, try a second.'],
+  ['hoot', 'Stuck in a giggle', 'Tickle somebody who cannot get away.'],
+  ['bananabum', 'Snack attack', 'Even stuck, a gorilla will not say no to a banana.'],
+  ['gawk', 'Rubbernecker', 'Some people cannot help but stare.'],
 ];
 
 export const GADGETS = {
@@ -61,7 +65,7 @@ export const SPECIALS = {
   gold_chicken: { label: 'THE GOLDEN CHICKEN', mystery: 'golden legend', dmg: 30, knock: 3, r: .17, sound: 'squeak', special: 'storm', bounce: .8 },
 };
 
-const FREE = ['chase', 'attack', 'charge', 'return', 'dance', 'panic', 'blind', 'eat', 'gloat', 'climb', 'yawn']; // on their feet
+const FREE = ['chase', 'attack', 'charge', 'return', 'dance', 'panic', 'blind', 'eat', 'gloat', 'climb', 'yawn', 'gawk']; // on their feet
 export const SEATED = ['sit', 'notice', 'standup'];
 export const LIMP = ['ragdoll', 'float', 'grabbed', 'carried', 'ko'];
 
@@ -262,7 +266,14 @@ export function createLab(g) {
       default: return false;
     }
   }
+  // a gorilla pinned to the floor tucks in to a banana anyway
+  function feed(f) {
+    if (f !== ape || ape.hp <= 0) return false;
+    if (ape.state === 'pinned') { ape.snack ??= g.prop('bananas'); ape.munch = 7; ape.angry = false; g.say('Ooh… bananas!'); discover('bananabum'); return true; }
+    return calm(ape.pos, ape);
+  }
   function calm(at, hit) {
+    if (ape.state === 'pinned') { if (hit !== ape && Math.hypot(at.x - ape.pos.x, at.z - ape.pos.z) > 1.5) return false; return feed(ape); }
     if (ape.hp <= 0 || !ape.angry || LIMP.includes(ape.state) || ape.state === 'frozen' || ape.state === 'eat') return false;
     if (hit !== ape && Math.hypot(at.x - ape.pos.x, at.z - ape.pos.z) > 1.5) return false;
     rouse(ape); ape.angry = false; g.setPig(ape, 'eat');
@@ -398,7 +409,7 @@ export function createLab(g) {
     if (f.state !== 'float') removeBalloons(f);
     if (!['float', 'grabbed', 'carried'].includes(f.state)) f.doll.pins = null;
     if (f.state !== 'blind' && f.cream) { scene.remove(f.cream); f.cream = null; }
-    if (f.state !== 'eat' && f.snack) { scene.remove(f.snack); f.snack = null; }
+    if (!(f.state === 'eat' || (f.state === 'pinned' && f.munch > 0)) && f.snack) { scene.remove(f.snack); f.snack = null; }
     if (disco && f.hp > 0 && f.pose && f.state !== 'dance' && (FREE.includes(f.state) || f.state === 'sit')
         && !['eat', 'gloat'].includes(f.state)) { rouse(f); g.setPig(f, 'dance'); }
   }
@@ -513,7 +524,10 @@ export function createLab(g) {
       const used = () => { traps.splice(i, 1); it.state = 'gone'; it.t = 0; it.obj.visible = false; };
       const f = foes.find(f => f.hp > 0 && FREE.includes(f.state) && Math.hypot(f.pos.x - it.obj.position.x, f.pos.z - it.obj.position.z) < .5);
       const cushion = it.def.special === 'whoopee';
-      if (f && cushion) {
+      const stuck = cushion ? foes.find(o => o.hp > 0 && o.state === 'pinned' && Math.hypot(o.pos.x - it.obj.position.x, o.pos.z - it.obj.position.z) < .75) : null;
+      if (stuck) { // they land on it, bounce, and the stick goes boing
+        used(); discover('whoopee'); parp(); g.say('PBBBBBBBT!'); stuck.pos.y = .35; stuck.wob = 1; g.jolt(stuck, 1.3); g.hurtPig(stuck, 2, 0, stuck.pose.B.clone(), V(0, 1, 0), 1); g.tone(250, 700, .4, 'sine', .15, .1);
+      } else if (f && cushion) {
         used(); discover('whoopee'); g.say('PBBBBBBT! Not me!'); parp();
         f.angry = true; f.cooldown = Math.max(f.cooldown, 2.5);
         g.hurtPig(f, 3, .9, f.pose.H.clone(), V(0, 1, 0), 2.2);
@@ -593,7 +607,7 @@ export function createLab(g) {
     document.getElementById('toast').classList.remove('on'); toastT = 0;
   }
 
-  return { attach: game => { g.game = game; }, found, discover, journal, label, markTried, press, release, impact, landed, tick, act, update, reset, resetFoe, rouse,
+  return { attach: game => { g.game = game; }, found, discover, journal, label, markTried, press, release, impact, landed, feed, tick, act, update, reset, resetFoe, rouse,
     lookingAtButton, pressButton, removeIce, setGolden: it => { golden = it; }, complete, shrink, freeze, floatAway, disco: () => !!disco,
     moon: () => moon > 0 };
 }

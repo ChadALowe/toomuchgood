@@ -206,6 +206,6 @@ export class PigBody {
       this.place('shin_'+n, sn, J, 'kn'+n);
       this.place('foot_'+n, ft, J, 'an'+n);
     }
-    this.headQ = headQ;
+    this.headQ = headQ; this.hipsQ = hipsQ;
   }
 }
