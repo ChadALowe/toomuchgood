@@ -1,7 +1,7 @@
 # Office Hog
 
 A low-poly, first-person office brawl for the web browser, with ragdoll physics.
-A pig sits at her two-monitor desk using her phone. A gorilla in a striped bobble hat works at the desk opposite, and a man in a grey puffer jacket works at a third desk with his shoes off underneath it. You can take the shoes and throw them.
+A pig sits at her two-monitor desk using her phone. A gorilla in a striped bobble hat works on a laptop up a tree that grows through the office, and a man in a grey puffer jacket works at a third desk with his shoes off underneath it. You can take the shoes and throw them.
 Throw things at them, or grab a weapon from the wall: a frying pan, foam bat, giant fish, inflatable hammer or the wobbly jelly stick.
 
 ## Play
@@ -21,7 +21,8 @@ Everything is inside that one file.
 | P / M | Pause / mute |
 
 The pig gets up when you hit her, get close, or spend about 45 seconds in the office.
-The gorilla and the man ignore you unless you hit them. Knock out the pig to win, plus anyone else who has joined in.
+Hit the gorilla and he falls out of his tree. Throw him a bunch of bananas once he's angry and he calms down, eats them and climbs back up to his branch.
+The gorilla and the man ignore you unless you hit them. You win once you have knocked out all three: the pig, the gorilla and the man.
 
 ## Throwing and weapons
 

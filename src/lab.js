@@ -51,7 +51,7 @@ export const SPECIALS = {
   gold_chicken: { label: 'THE GOLDEN CHICKEN', mystery: 'golden legend', dmg: 30, knock: 3, r: .17, sound: 'squeak', special: 'storm', bounce: .8 },
 };
 
-const FREE = ['chase', 'attack', 'charge', 'return', 'dance', 'panic', 'blind', 'eat', 'gloat']; // on their feet
+const FREE = ['chase', 'attack', 'charge', 'return', 'dance', 'panic', 'blind', 'eat', 'gloat', 'climb']; // on their feet
 export const SEATED = ['sit', 'notice', 'standup'];
 export const LIMP = ['ragdoll', 'float', 'grabbed', 'carried', 'ko'];
 
@@ -127,7 +127,7 @@ export function createLab(g) {
   // get someone out of their chair (or any pose) so an effect can take over
   function rouse(f) {
     if (SEATED.includes(f.state)) {
-      f.chairVel.set(Math.sin(f.homeYaw)*-2.2, 0, 0); f.chairHit = true;
+      if (!f.noChair) f.chairVel.set(Math.sin(f.homeYaw)*-2.2, 0, 0); f.chairHit = true;
       f.pos.copy(f.seat).add(V(Math.sin(f.homeYaw)*-.08, 0, 0));
     }
   }

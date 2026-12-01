@@ -18,7 +18,8 @@ M = {k: mat(k, v, r) for k, v, r in [
  ("leaf","3F7F3F",.85), ("terra","B9623F",.9), ("soil","3B2A1E",1), ("yellow","F2C230",.55), ("orange","E8802D",.6),
  ("steel","9AA3AD",.3), ("iron","2E3136",.45), ("fish","6F9FB4",.45), ("belly","D5E2E4",.5), ("floor","8A6A4B",.8),
  ("floor2","7F6143",.8), ("wall","C9D3D0",.95), ("trim","EDE9DF",.8), ("cork","A97F55",1), ("screen","2D5C8F",.25),
- ("screen2","1F3040",.25), ("glow","BFE4FF",.3), ("chairfab","394257",.95), ("pink","E58A92",.7), ("jelly","000000",.05)]}
+ ("screen2","1F3040",.25), ("glow","BFE4FF",.3), ("chairfab","394257",.95), ("pink","E58A92",.7), ("jelly","000000",.05),
+ ("bark","5B402A",.92), ("bark2","7A5736",.88), ("leaf2","6DB35A",.85)]}
 
 def box(c, s, m, rot=None, bevel=0.0):
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
@@ -149,6 +150,32 @@ hammer = make("hammer", [tube([((0,0,-.15),.030),((0,0,.50),.030)],"yellow"),
 # jelly stick grip: the bendy black part is built in src/jelly.js as one skinned tube that starts at the yellow collar.
 make("jelly", [tube([((0,0,-.15),.036),((0,0,-.13),.030),((0,0,.09),.028),((0,0,.10),.034)],"black",10),
     tube([((0,0,.075),.044),((0,0,.115),.044)],"yellow",10), tube([((0,0,-.15),.040),((0,0,-.12),.040)],"yellow",10)])
+
+# ---- the gorilla's tree: it grows through the ceiling, with a branch to sit on, a foot rest and a fungus shelf for the laptop ----
+# origin at the middle of the trunk's base; the seat branch reaches out along +X
+parts = [tube([((0,0,0),.50),((0,0,.12),.40),((.02,0,.6),.31),((0,0,1.4),.285),((-.02,0,2.3),.27),((0,0,3.3),.26)],"bark",9)]
+for z, r in ((.45,.33),(.95,.30),(1.55,.285),(2.05,.275),(2.6,.265)):
+    parts.append(tube([((0,0,z),r+.012),((0,0,z+.07),r+.012)],"bark2",9))
+for k in range(5):  # roots
+    a = k*math.tau/5 + .3
+    parts.append(tube([((math.cos(a)*.30,math.sin(a)*.30,.28),.11),((math.cos(a)*.58,math.sin(a)*.58,.05),.06),((math.cos(a)*.82,math.sin(a)*.82,.0),.03)],"bark",6))
+parts += [tube([((.15,0,.80),.17),((.6,0,.84),.15),((1.1,0,.87),.13),((1.55,0,.93),.095),((1.64,0,.94),.06)],"bark",9),   # the branch he sits on
+          tube([((.15,0,.56),.11),((.45,0,.57),.09),((.85,0,.60),.07)],"bark",7),                                     # foot rest
+          flat((.6,0,1.25),(.42,.32,.055),"bark2")]                                                                  # fungus shelf: the desk
+for pts in ([((.15,0,1.8),.13),((.7,0,2.2),.10),((1.3,0,2.55),.07)], [((-.15,0,2.0),.13),((-.7,0,2.45),.10),((-1.2,0,2.85),.07)],
+            [((0,.15,2.2),.11),((0,.7,2.6),.08),((0,1.1,2.9),.06)], [((0,-.15,2.0),.11),((0,-.7,2.5),.08),((0,-1.1,2.8),.06)]):
+    parts.append(tube(pts,"bark",7))
+for k, (c, r) in enumerate((((1.3,0,2.65),.55),((-1.2,0,2.95),.55),((0,1.1,3.0),.5),((0,-1.1,2.9),.5),((0,0,3.05),.7),((.55,.5,2.75),.45),((-.5,-.5,2.8),.45),
+                            ((1.6,.05,1.12),.2),((1.5,-.12,1.18),.15),((.0,.25,1.9),.2))):
+    parts.append(ball("lf", c, (r,r*.9,r*.8), M[("leaf","green","leaf2")[k%3]], 1))
+make("tree", parts)
+# a laptop with a banana on the lid: base centred on the origin, the screen faces -Y towards whoever is typing
+a = math.radians(15)
+lid_c = Vector((0,.115,.02)) + Vector((0,math.sin(a),math.cos(a)))*.115
+make("laptop", [box((0,0,.01),(.34,.24,.02),"lgrey",bevel=.004), box((0,-.01,.022),(.30,.14,.004),"iron"), box((0,-.085,.023),(.10,.04,.004),"grey"),
+    box(lid_c,(.34,.012,.23),"lgrey",rot=('X',-a),bevel=.004),
+    box(lid_c + Vector((0,-math.cos(a),math.sin(a)))*.0068,(.31,.004,.205),"screen",rot=('X',-a)),
+    box(lid_c + Vector((0,math.cos(a),-math.sin(a)))*.0068,(.05,.004,.03),"yellow",rot=('X',-a))])
 
 # ---- furnishings ----
 parts = [box((.5,0,1.55),(5.2,.07,1.55),"wood_d",bevel=.02), box((.5,-.04,1.55),(5.05,.03,1.40),"cork")]

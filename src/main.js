@@ -105,12 +105,9 @@ keep('monitor', prop('monitor_a', -1.04, .772, -1.80, -1.98));
 keep('monitor', prop('monitor_b', -1.04, .772, -2.60, -1.16));
 keep('keyboard', prop('keyboard', -1.43, .773, -2.2, -Math.PI/2));
 prop('mouse', -1.43, .773, -1.85, -Math.PI/2);
-prop('desk', 1.5, 0, -1.8, Math.PI/2);
-keep('monitor', prop('monitor_a', 1.34, .772, -2.28, 1.20));
-keep('monitor', prop('monitor_b', 1.30, .772, -1.30, 1.95));
-keep('keyboard', prop('keyboard', 1.74, .773, -1.80, Math.PI/2));
-prop('mouse', 1.74, .773, -2.16, Math.PI/2);
-prop('banana', 1.62, .79, -1.24, .6);
+prop('tree', 1.2, 0, -1.8, 0);                    // the gorilla works up a tree, on a laptop
+prop('laptop', 1.72, 1.30, -1.8, Math.PI/2);
+prop('banana', 1.62, 1.305, -1.55, .6);
 prop('desk', -2.4, 0, 2.95, Math.PI/2);
 keep('monitor', prop('monitor_a', -2.58, .772, 2.58, 1.40));
 keep('keyboard', prop('keyboard', -2.16, .773, 2.95, Math.PI/2));
@@ -150,7 +147,7 @@ sign(['NEW IN', 'throw them too!'], 4.975, 1.75, 6.2, -Math.PI/2, 1.3, .5, '#ffe
 for (const [, x] of GUN_SPOTS) sign(['?'], x, 1.85, 11.48, Math.PI, .36, .36, '#ff5cc8');
 sign(matchMedia('(pointer: coarse)').matches ? ['Tap the book for your', 'discovery journal'] : ['Press J for your', 'discovery journal'], -4.975, 2.2, 7.7, Math.PI/2, 1.7, .6, '#58c8ff');
 const BOXES = [ // x0, x1, z0, z1, height
-  [-1.63, -.77, -3.15, -1.25, .775], [1.07, 1.93, -2.75, -.85, .775], [3.87, 4.53, -.35, 1.35, .75], [4.23, 4.9, -4.25, -3.55, 1.24],
+  [-1.63, -.77, -3.15, -1.25, .775], [.9, 1.5, -2.1, -1.5, 3.3], [3.87, 4.53, -.35, 1.35, .75], [4.23, 4.9, -4.25, -3.55, 1.24],
   [1.70, 2.70, -4.4, -3.55, .6], [-4.9, -4.3, -4.4, -3.85, .96],
   [-2.83, -1.97, 2.0, 3.9, .775],                                       // the man's desk
   [-5.1, 2.5, 4.48, 4.66, 3.3], [4.3, 5.1, 4.48, 4.66, 3.3],            // wall between the rooms
@@ -162,7 +159,7 @@ const BOXES = [ // x0, x1, z0, z1, height
 ];
 const SOLIDS = [ ...BOXES.slice(2).filter(b => !(b[0] === -2.83 && b[2] === 2.0)),
   [-2.83, -1.97, 2.0, 3.9, .775, .715], [-2.75, -2.05, 2.09, 2.49, .715, .33], [-2.79, -2.75, 2.09, 3.81, .715, .35],
-  [1.07, 1.93, -2.75, -.85, .775, .715], [1.15, 1.85, -2.66, -2.26, .715, .33], [1.11, 1.15, -2.66, -.94, .715, .35],
+  [.9, 1.5, -2.1, -1.5, 3.3], [1.3, 2.8, -1.93, -1.67, 1.0, .75],      // the gorilla's tree trunk and his branch
   [-1.63, -.77, -3.15, -1.25, .775, .715],   // desk top
   [-1.55, -.85, -1.74, -1.34, .715, .33],    // drawer unit
   [-.85, -.81, -3.06, -1.34, .715, .35],     // back panel
@@ -316,9 +313,11 @@ function makeFoe(cfg) {
 const pig = makeFoe({ id: 'pig', file: pigFile, root: 'PigWoman', rig: PIG_RIG, maxHp: 100, toughness: 1, walk: 1.85, hurry: 2.35,
   seat: V(-1.97, 0, -2.2), homeYaw: Math.PI/2, chairHome: V(-2.0, 0, -2.2), hasPhone: true, cry: () => SFX.oink(), scream: () => SFX.squeal(), shout: 'SQUEEEE!' });
 const ape = makeFoe({ id: 'ape', file: apeFile, root: 'Gorilla', rig: APE_RIG, maxHp: 140, toughness: 1.35, walk: 1.65, hurry: 2.1,
-  seat: V(2.30, 0, -1.8), homeYaw: -Math.PI/2, chairHome: V(2.36, 0, -1.8), hasPhone: false, cry: () => SFX.grunt(), scream: () => SFX.roar(), shout: 'RAAAAH!' });
+  seat: V(2.30, .55, -1.8), homeYaw: -Math.PI/2, chairHome: V(2.36, 0, -1.8), hasPhone: false, noChair: true, cry: () => SFX.grunt(), scream: () => SFX.roar(), shout: 'RAAAAH!' });
 const man = makeFoe({ id: 'man', file: manFile, root: 'Man', rig: PIG_RIG, maxHp: 120, toughness: 1.15, walk: 1.8, hurry: 2.3,
   seat: V(-1.60, 0, 2.95), homeYaw: -Math.PI/2, chairHome: V(-1.54, 0, 2.95), hasPhone: false, cry: () => SFX.huh(), scream: () => SFX.yell(), shout: 'OI!' });
+ape.chair.visible = false; // he sits on a branch, not a chair
+const CLIMB = V(1.2, 0, -1.2); // where he starts climbing back up the trunk
 const foes = [pig, ape, man];
 const toWorld = (J, pos, yaw, s = 1) => {
   const out = {}; for (const n of NAMES) out[n] = J[n].clone().multiplyScalar(s).applyAxisAngle(V(0,1,0), yaw).add(pos); return out;
@@ -356,6 +355,12 @@ function apeSit(t) {
 }
 const apeStand = t => ape_({ hipY: .865 + Math.sin(t*2.4)*.01, lean: .2, headPitch: -.2, rawHands: true,
   hands: { L: V(.58, .76, .22), R: V(-.58, .76, .22) } });
+function apeClimb(phase) { // arms over the head, reaching up the trunk
+  const s = Math.sin(phase);
+  return ape_({ hipY: .83, lean: .3, headPitch: -.55, rawHands: true,
+    hands: { L: V(.26, 1.35 + s*.18, .5), R: V(-.26, 1.35 - s*.18, .5) },
+    feet: { L: V(.22, .2 + Math.max(0, -s)*.2, .3), R: V(-.22, .2 + Math.max(0, s)*.2, .3) }, kneePole: V(0, .6, 1) });
+}
 function apeWalk(phase, run) {
   const feet = {}, hands = {};
   for (const [s, n, o] of [[1,'L',0], [-1,'R',Math.PI]]) {
@@ -438,7 +443,7 @@ function knockOffChair(pig, point, impulse, force) {
   const shove = flat.clone().multiplyScalar(clamp(force, 3, 6.5)); shove.y = 1.4;
   knockdown(pig, point, shove);
   // the chair rolls out from under them, backwards and away from the hit (it can't hurt you)
-  pig.chairVel.set(Math.sin(pig.homeYaw)*-2.2, 0, flat.z*1.4); pig.chairHit = true;
+  if (!pig.noChair) { pig.chairVel.set(Math.sin(pig.homeYaw)*-2.2, 0, flat.z*1.4); pig.chairHit = true; }
   say(pig.shout);
 }
 function hurtPig(pig, dmg, knock, point, dir, force) {
@@ -458,7 +463,7 @@ function hurtPig(pig, dmg, knock, point, dir, force) {
     feel.impact(.12); feel.slowmo(1.6);
     const wasSitting = SEATED.includes(pig.state);
     if (!down) knockdown(pig, point, impulse.multiplyScalar(1.4)); else pig.doll.push(point, impulse, .6);
-    if (wasSitting) { pig.chairVel.set(Math.sin(pig.homeYaw)*-2.2, 0, 0); pig.chairHit = true; }
+    if (wasSitting && !pig.noChair) { pig.chairVel.set(Math.sin(pig.homeYaw)*-2.2, 0, 0); pig.chairHit = true; }
     setPig(pig, 'ko'); pig.halo.visible = true; checkWin(); return true;
   }
   if (down) { pig.doll.push(point, impulse, .5); return true; }
@@ -471,15 +476,15 @@ function hurtPig(pig, dmg, knock, point, dir, force) {
   else {
     pig.flinchAt.copy(point); pig.flinchVel.addScaledVector(impulse, .55 / pig.toughness);
     pig.cry();
-    if (['attack', 'charge', 'return', 'eat'].includes(pig.state)) { setPig(pig, 'chase'); pig.cooldown = .5; }
+    if (['attack', 'charge', 'return', 'eat', 'climb'].includes(pig.state)) { setPig(pig, 'chase'); pig.cooldown = .5; }
   }
   return true;
 }
-// you win once she is down, along with the gorilla if you dragged him into it
+// you only win once all three of them are down
 function checkWin() {
-  const left = foes.filter(f => f.hp > 0 && (f === pig || f.angry));
+  const left = foes.filter(f => f.hp > 0);
   if (!left.length) endRound(true);
-  else say(`One down! Still standing: ${left.map(f => ({ pig: 'the pig', ape: 'the gorilla', man: 'the man' })[f.id]).join(' and ')}`);
+  else say(`${left.length === 1 ? 'Two' : 'One'} down! Still standing: ${left.map(f => ({ pig: 'the pig', ape: 'the gorilla', man: 'the man' })[f.id]).join(' and ')}`);
 }
 
 function chooseAttack(pig, dist, sight) {
@@ -553,14 +558,29 @@ function updatePig(pig, dt) {
     }
     case 'return': {
       if (pig.angry) { setPig(pig, 'chase'); local = stand(pig.t); break; }
-      const door = V(pig.chairHome.x + (pig.homeYaw > 0 ? -.55 : .55), 0, pig.chairHome.z + .75);
+      const door = isApe ? CLIMB : V(pig.chairHome.x + (pig.homeYaw > 0 ? -.55 : .55), 0, pig.chairHome.z + .75);
       const goal = world.route(pig.pos, door), way = V(goal.x - pig.pos.x, 0, goal.z - pig.pos.z);
       turnTo(pig, Math.atan2(way.x, way.z), 5, dt);
       pig.pos.addScaledVector(way.normalize(), 1.5*dt); world.walk(pig.pos, .34);
       pig.phase += dt*6.5; local = walking(pig.phase, 0, pig.t);
-      if (Math.hypot(pig.pos.x - door.x, pig.pos.z - door.z) < .35 || pig.t > 9) {
+      if (isApe && (Math.hypot(pig.pos.x - door.x, pig.pos.z - door.z) < .3 || pig.t > 9)) {
+        pig.pos.copy(CLIMB); pig.yaw = Math.PI; setPig(pig, 'climb'); // face the trunk
+      } else if (!isApe && (Math.hypot(pig.pos.x - door.x, pig.pos.z - door.z) < .35 || pig.t > 9)) {
         pig.pos.copy(pig.seat); pig.yaw = pig.homeYaw; pig.chair.position.copy(pig.chairHome); pig.chair.rotation.y = pig.homeYaw;
         pig.chairVel.set(0,0,0); pig.idle = 0; setPig(pig, 'sit'); say(pig.hasPhone ? 'Hmph.' : 'Back to work.');
+      }
+      break;
+    }
+    case 'climb': { // back up the tree: up the trunk, along the branch, and sit down
+      if (pig.angry) { setPig(pig, 'chase'); local = stand(pig.t); break; }
+      const UP = 1.8, SIT = 1.1, t = pig.t;
+      if (t < UP) {
+        pig.pos.set(CLIMB.x, ease(t/UP)*.95, CLIMB.z); local = apeClimb(t*6.5); wantHead = 0;
+      } else {
+        const v = ease(Math.min((t - UP)/SIT, 1)), d = Math.atan2(Math.sin(pig.homeYaw - Math.PI), Math.cos(pig.homeYaw - Math.PI));
+        pig.pos.set(lerp(CLIMB.x, pig.seat.x, v), lerp(.95, pig.seat.y, v), lerp(CLIMB.z, pig.seat.z, v)); pig.yaw = Math.PI + d*v;
+        local = blendPose(apeClimb(UP*6.5), apeSit(t), v);
+        if (t >= UP + SIT) { pig.pos.copy(pig.seat); pig.yaw = pig.homeYaw; pig.idle = 0; setPig(pig, 'sit'); say('Back to work.'); }
       }
       break;
     }
@@ -622,6 +642,8 @@ function updatePig(pig, dt) {
     default: local = lab.act(pig, dt);
   }
 
+  // anyone who ends up off their branch comes down to the floor
+  if (pig.pos.y > 0 && !['sit', 'notice', 'standup', 'climb', 'ragdoll', 'ko', 'carried', 'getup', 'frozen'].includes(pig.state)) pig.pos.y = Math.max(0, pig.pos.y - 6*dt);
   if (local) {
     if (lab.moon() && !SEATED.includes(pig.state)) for (const n of NAMES) local[n].y += Math.abs(Math.sin(pig.t*3.2))*.22;
     const target = toWorld(local, pig.pos, pig.yaw, pig.scale);
@@ -1177,7 +1199,7 @@ function touchButtons(playing, catching, pressing, carrying, body, target) {
     grab: carrying ? 'Put down' : h && near && !pressing ? near : '', toss: !carrying && h && !plain ? 'Throw' : '', drop: !carrying && h ? 'Put back' : '' });
 }
 function separate() { // the two of them can't stand inside each other
-  const busy = f => [...SEATED, ...LIMP, 'getup', 'frozen', 'eat'].includes(f.state);
+  const busy = f => [...SEATED, ...LIMP, 'getup', 'frozen', 'eat', 'climb'].includes(f.state);
   for (let i = 0; i < foes.length; i++) for (let j = i + 1; j < foes.length; j++) {
     const a = foes[i], b = foes[j];
     if (busy(a) || busy(b)) continue;
