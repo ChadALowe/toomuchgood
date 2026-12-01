@@ -7,6 +7,7 @@ import { createOffice } from './office.js';
 import { createGrab } from './grab.js';
 import { createFeel, DEFAULTS } from './feel.js';
 import { createTouch } from './touch.js';
+import { createJelly } from './jelly.js';
 const G = { value: 1 }; // gravity multiplier
 let lab, arms, office, grab;
 const feel = createFeel();
@@ -243,6 +244,7 @@ const MELEE = {
   bat: { label: 'Foam bat', dmg: 8, knock: .35, time: .36, reach: 2.2, sound: 'thud', force: 2.4 },
   fish: { label: 'Giant fish', dmg: 13, knock: .75, time: .8, reach: 2.25, sound: 'slap', force: 3.8 },
   hammer: { label: 'Inflatable hammer', dmg: 10, knock: 1.2, time: .85, reach: 2.2, sound: 'boing', force: 6.5 },
+  jelly: { label: 'Jelly stick', dmg: 8, knock: .5, time: .4, reach: 2.2, sound: 'boing', force: 3.0 },
 };
 Object.assign(THROW, SPECIALS);
 MELEE.glove = { label: 'Spring Boxing Glove', mystery: 'springy something', dmg: 12, knock: 3, time: .7, reach: 3.0, sound: 'boing', force: 10 };
@@ -255,9 +257,11 @@ function addItem(type, x, y, z, yaw = 0, roll = 0) {
   const def = melee ? MELEE[type] : gadget ? GADGETS[type] : tool ? TOOLS[type] : THROW[type];
   const it = { type, melee, gadget, tool, def, shot: def, obj, home: { p: V(x, y, z), q: obj.quaternion.clone() },
     state: 'home', vel: V(), spin: V(), t: 0 };
+  if (type === 'jelly') it.jelly = createJelly(obj, protos, camera);
   items.push(it); return it;
 }
 ['pan','bat','fish','hammer'].forEach((n, i) => addItem(n, -4.78, [1.42, 1.25, 1.22, 1.28][i], .7 + [1.5, .5, -.5, -1.5][i], Math.PI/2));
+addItem('jelly', -4.78, 1.27, -1.8, Math.PI/2);
 addItem('mug', 4.1, .815, -.18, 2.2); addItem('stapler', 4.08, .79, .12, 1.2);
 addItem('throw_keyboard', 4.12, .78, .52, -Math.PI/2); addItem('chicken', 4.12, .885, .94, -Math.PI/2);
 addItem('plant', 4.14, .90, 1.23); addItem('mug', -1.28, .84, -1.45, .8);
@@ -274,7 +278,7 @@ addItem('stapler', 2.45, .8, 9.1, .6); addItem('stapler', -1.9, .05, 7.4, 2.2); 
 const goldItem = addItem('gold_chicken', 4.4, 1.03, 10.0, -Math.PI/2); goldItem.obj.visible = false;
 function resetItem(it) {
   it.state = 'home'; it.obj.visible = true; it.obj.position.copy(it.home.p); it.obj.quaternion.copy(it.home.q);
-  it.obj.scale.setScalar(1); it.vel.set(0,0,0); it.shot = it.def; it.pulledBy = null; it.cling = null;
+  it.obj.scale.setScalar(1); it.jelly?.straighten(); it.vel.set(0,0,0); it.shot = it.def; it.pulledBy = null; it.cling = null;
   if (it.obj.parent !== scene) scene.add(it.obj);
 }
 
@@ -1179,7 +1183,7 @@ function update(dt) {
   game.time += dt;
   game.flash = Math.max(0, game.flash - dt*1.6); game.hitMark -= dt;
   if (game.msgT > 0 && (game.msgT -= dt) <= 0) $('msg').style.opacity = 0;
-  updatePlayer(dt); grab.update(dt); foes.forEach(f => updatePig(f, dt)); separate(); updateItems(dt); lab.update(dt); arms.update(dt); office.update(dt, game.time);
+  updatePlayer(dt); grab.update(dt); foes.forEach(f => updatePig(f, dt)); separate(); updateItems(dt); for (const it of items) if (it.jelly && it.obj.visible) it.jelly.update(dt, player.held === it); lab.update(dt); arms.update(dt); office.update(dt, game.time);
   if (game.endT > 0 && (game.endT -= dt) <= 0) { document.exitPointerLock?.(); showPanel(game.mode); }
   hud();
 }

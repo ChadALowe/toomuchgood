@@ -18,7 +18,7 @@ M = {k: mat(k, v, r) for k, v, r in [
  ("leaf","3F7F3F",.85), ("terra","B9623F",.9), ("soil","3B2A1E",1), ("yellow","F2C230",.55), ("orange","E8802D",.6),
  ("steel","9AA3AD",.3), ("iron","2E3136",.45), ("fish","6F9FB4",.45), ("belly","D5E2E4",.5), ("floor","8A6A4B",.8),
  ("floor2","7F6143",.8), ("wall","C9D3D0",.95), ("trim","EDE9DF",.8), ("cork","A97F55",1), ("screen","2D5C8F",.25),
- ("screen2","1F3040",.25), ("glow","BFE4FF",.3), ("chairfab","394257",.95), ("pink","E58A92",.7)]}
+ ("screen2","1F3040",.25), ("glow","BFE4FF",.3), ("chairfab","394257",.95), ("pink","E58A92",.7), ("jelly","000000",.05)]}
 
 def box(c, s, m, rot=None, bevel=0.0):
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
@@ -146,9 +146,13 @@ hammer = make("hammer", [tube([((0,0,-.15),.030),((0,0,.50),.030)],"yellow"),
     tube([((-.26,0,.60),.13),((-.20,0,.60),.15),((.20,0,.60),.15),((.26,0,.60),.13)],"red",12),
     tube([((-.30,0,.60),.09),((-.255,0,.60),.14)],"yellow",12), tube([((.255,0,.60),.14),((.30,0,.60),.09)],"yellow",12)])
 
+# jelly stick grip: the bendy black part is built in src/jelly.js as one skinned tube that starts at the yellow collar.
+make("jelly", [tube([((0,0,-.15),.036),((0,0,-.13),.030),((0,0,.09),.028),((0,0,.10),.034)],"black",10),
+    tube([((0,0,.075),.044),((0,0,.115),.044)],"yellow",10), tube([((0,0,-.15),.040),((0,0,-.12),.040)],"yellow",10)])
+
 # ---- furnishings ----
-parts = [box((0,0,1.55),(4.2,.07,1.55),"wood_d",bevel=.02), box((0,-.04,1.55),(4.05,.03,1.40),"cork")]
-for x in (-1.5,-.5,.5,1.5):
+parts = [box((.5,0,1.55),(5.2,.07,1.55),"wood_d",bevel=.02), box((.5,-.04,1.55),(5.05,.03,1.40),"cork")]
+for x in (-1.5,-.5,.5,1.5,2.5):
     for dx in (-.07,.07):
         parts.append(tube([((x+dx,-.05,1.28),.014),((x+dx,-.15,1.30),.014)],"steel",6))
 rack = make("rack", parts)

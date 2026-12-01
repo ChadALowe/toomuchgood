@@ -19,6 +19,7 @@ const gadgetShot = kind => ({ dmg: 4, knock: .3, r: .15, sound: 'smash', speed: 
 export const THROWN = {
   pan: { dmg: 15, knock: .9, r: .2, sound: 'clang', bounce: .85, ricochet: 2 },
   bat: { dmg: 5, knock: .25, r: .14, sound: 'thud', speed: 1.4, grav: .5 },
+  jelly: { dmg: 6, knock: .45, r: .15, sound: 'boing', speed: 1.3, grav: .5, bounce: .6 },
   fish: { dmg: 11, knock: .8, r: .22, sound: 'slap', speed: .8, flop: true },
   hammer: { dmg: 8, knock: .9, r: .2, sound: 'boing', bounce: .85, speed: .9, chain: 3 },
   glove: { dmg: 12, knock: 6, r: .18, sound: 'boing', launch: true },
