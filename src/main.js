@@ -403,6 +403,12 @@ function manSit(t) {
     hands: { L: V(.17, .80 + twitch, .50), R: V(-.17, .80, .46) }, elbowPole: { L: V(1, -.2, .2), R: V(-1, -.2, .2) },
     feet: { L: V(.17, .17, .38), R: V(-.17, .17, .41) }, kneePole: V(0, 1, .6) });
 }
+// on all fours with the rump in the air, wriggling
+function pinnedPose(f, t) {
+  const wig = Math.sin(t*7);
+  return makePose({ rig: f.rig, hipY: .62 + Math.abs(Math.sin(t*3.5))*.015, lean: 1.38, twist: wig*.12, headPitch: .35 + Math.sin(t*5)*.1, rawHands: true,
+    hands: { L: V(.22, .05, .62 + wig*.03), R: V(-.22, .05, .62 - wig*.03) }, feet: { L: V(.2, .09, -.3), R: V(-.2, .09, -.3) }, kneePole: V(0, -.3, 1) });
+}
 function manYawn(t) { // a long stretch
   const u = Math.min(t/2.4, 1), s = Math.sin(u*Math.PI);
   return makePose({ hipY: .875, lean: -.14*s, headPitch: -.45*s, hands: { L: V(.3 - s*.1, .86 + s*.95, .05), R: V(-.3 + s*.1, .86 + s*.95, .05) },
@@ -474,6 +480,12 @@ function knockOffChair(pig, point, impulse, force) {
 }
 function hurtPig(pig, dmg, knock, point, dir, force) {
   if (pig.hp <= 0 || game.mode !== 'play') return false;
+  if (pig.state === 'pinned') { // stuck on the floor: they can be hurt but not knocked about
+    pig.hp = Math.max(0, pig.hp - dmg*.5); pig.angry = true; spark(point); game.hitMark = .18; pig.cry();
+    if (pig.hp <= 0) { feel.impact(.12); feel.slowmo(1.6); pig.doll.start(pig.pose, pig.vel); setPig(pig, 'ko'); pig.halo.visible = true; checkWin(); }
+    else if (dmg >= 12) feel.impact(.075);
+    return true;
+  }
   if (pig.state === 'frozen') { // the ice breaks: a big combo hit
     dmg = dmg*2.2 + 8; knock = 5; force = Math.max(force, 6);
     lab.removeIce(pig); pig.immune = 6; burst('shard_ice', pig.pose.C, 26, 3.2); SFX.smash(); say('SHATTER!'); lab.discover('shatter');
@@ -610,6 +622,10 @@ function updatePig(pig, dt) {
       }
       break;
     }
+    case 'pinned': // stuck on the floor until somebody pulls the stick out
+      local = pinnedPose(pig, pig.t); wantHead = 0;
+      if (pig.t % 1.7 < dt) pig.cry();
+      break;
     case 'yawn': // the man stretches, rubs his eyes and goes back to bed… his desk
       if (pig.angry) { setPig(pig, 'chase'); local = stand(pig.t); break; }
       local = manYawn(pig.t); wantHead = 0;
@@ -841,6 +857,7 @@ function interact() {
   if (arms.stunned() || arms.tryCatch()) return;
   if (grab.held()) { player.charge = -1; return grab.setDown(); }
   if (lab.lookingAtButton()) return lab.pressButton();
+  const stuck = arms.pullable(); if (stuck) return arms.pullOut(stuck);
   const body = grab.target();
   if (body) return grab.take(body);
   const it = lookedAt(); if (it) hold(it);
@@ -1206,15 +1223,16 @@ function hud() {
   const playing = game.mode === 'play', target = playing ? lookedAt() : null;
   const carrying = grab.held(), body = playing && !carrying ? grab.target() : null;
   const tapping = touch.on(), E = tapping ? '' : 'E: ';
-  const catching = playing && arms.catchable(), pressing = playing && lab.lookingAtButton();
+  const catching = playing && arms.catchable(), pressing = playing && lab.lookingAtButton(), pulling = playing && !carrying && !!arms.pullable();
   $('prompt').textContent = catching ? (tapping ? 'CATCH IT!' : 'E or click: CATCH IT!') : pressing ? `${E}${tapping ? 'Press' : 'press'} the button`
+    : pulling ? `${E}${tapping ? 'Pull' : 'pull'} the stick out`
     : body ? `${E}${tapping ? 'Grab' : 'grab'} ${grab.name(body)}` : !carrying && target ? `${E}${tapping ? 'Pick up' : 'pick up'} ${lab.label(target)}` : '';
   $('bill').textContent = office.bill() ? `Damage bill £${office.bill().toLocaleString('en-GB')}` : '';
   $('grip').style.display = carrying && carrying.hp > 0 ? 'block' : 'none';
   $('gripfill').style.width = grab.left()*100 + '%';
   $('found').textContent = `Discoveries ${lab.found.size}/${DISCOVERIES.length}${touch.on() ? '' : '  ·  J'}`;
   const h = player.held, plain = h && !h.gadget && !h.melee && !h.tool;
-  touchButtons(playing, catching, pressing, carrying, body, target);
+  touchButtons(playing, catching, pressing, carrying, body, target, pulling);
   $('held').textContent = tapping ? (carrying ? `Holding ${grab.name(carrying)}` : h ? lab.label(h) : '') : carrying ? `Holding ${grab.name(carrying)} · hold click, release to throw · E or Q to put down` : h ? `${lab.label(h)} · ${plain ? 'hold click, release to throw' : h.def.how ?? 'click to swing'}${plain ? '' : ' · right-click or F to throw'} · Q to put back` : '';
   $('ice').style.opacity = arms.tint();
   $('power').style.display = player.charge >= 0 ? 'block' : 'none';
@@ -1222,9 +1240,9 @@ function hud() {
   $('cross').classList.toggle('hit', game.hitMark > 0);
   $('flash').style.opacity = game.flash;
 }
-function touchButtons(playing, catching, pressing, carrying, body, target) {
+function touchButtons(playing, catching, pressing, carrying, body, target, pulling) {
   const h = player.held, plain = h && !h.gadget && !h.melee && !h.tool;
-  const near = body ? 'Grab' : target ? 'Pick up' : '';
+  const near = pulling ? 'Pull out' : body ? 'Grab' : target ? 'Pick up' : '';
   let act;
   if (catching) act = 'Catch!';
   else if (pressing) act = 'Press';

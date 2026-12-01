@@ -332,28 +332,56 @@ export function createArms(g) {
     g.SFX.boing(); g.say('GET IT OFF!'); g.game.hitMark = .18; lab.discover('plunger');
     return true;
   }
-  // pin the tail on the pig: a springy stick thrown at someone who is down on the floor goes in the rump and wobbles there
+  // pin the tail on the pig: a springy stick thrown at someone who is down goes in the rump and wobbles there.
+  // Someone who is still in the fight ends up pinned on all fours until you pull it out (or they work it loose).
   const rumped = [];
   const OOPS = { pig: 'OINK! Not the BUM!', ape: 'OOH! OOH! AAAH!', man: 'OI! My BACKSIDE!' };
   function stickInRump(it, f) {
     it.state = 'rump'; it.t = 0; it.vel.set(0, 0, 0); it.obj.scale.setScalar(.9);
-    rumped.push({ it, f });
+    if (f.state === 'ragdoll' && f.hp > 5) { // pin them where they lie, rump towards you
+      const P = f.pose.P; f.pos.set(P.x, 0, P.z); world.walk(f.pos, .38); f.flung = null;
+      f.yaw = Math.atan2(player.pos.x - f.pos.x, player.pos.z - f.pos.z) + Math.PI; g.setPig(f, 'pinned');
+    }
+    rumped.push({ it, f, t: 0 });
     g.hurtPig(f, 6, .2, it.obj.position.clone(), V(0, 1, 0), 1.5);
     g.SFX.boing(); g.tone(900, 300, .25, 'sine', .15); g.say(OOPS[f.id] ?? 'OOF!'); lab.discover('rump'); g.game.hitMark = .18;
   }
-  function updateRumped() {
+  // the stick comes out: it pops free and the foe, if pinned, gets up
+  function popOut(r, say) {
+    const { it, f } = r;
+    it.obj.scale.setScalar(1); drop(it, V(rand(-1, 1), 3, rand(-1, 1))); g.SFX.boing(); g.tone(300, 1100, .18, 'sine', .2);
+    rumped.splice(rumped.indexOf(r), 1);
+    if (f.state === 'pinned' && f.pose) {
+      f.from = {}; for (const n in f.pose) f.from[n] = f.pose[n].clone();
+      f.pos.set(f.pose.P.x, 0, f.pose.P.z); f.angry = true; g.setPig(f, 'getup'); f.scream(); if (say) g.say(say);
+    }
+  }
+  const stuckStates = ['ragdoll', 'ko', 'pinned'];
+  function updateRumped(dt) {
     for (let i = rumped.length - 1; i >= 0; i--) {
-      const { it, f } = rumped[i];
+      const r = rumped[i], { it, f } = r; r.t += dt;
       if (it.state !== 'rump') { rumped.splice(i, 1); continue; }
-      if (!f.pose || (f.state !== 'ragdoll' && f.state !== 'ko')) { // they get up and it pops out
-        it.obj.scale.setScalar(1); drop(it, V(rand(-1, 1), 2.6, rand(-1, 1))); g.SFX.boing(); rumped.splice(i, 1); continue;
-      }
+      if (!f.pose || !stuckStates.includes(f.state) || (f.state === 'pinned' && r.t > 16)) { popOut(r); continue; } // they get up, or work it loose
       const out = f.pose.B.clone().sub(f.pose.P).normalize(); out.y += .5; out.normalize();
       // the rounded end goes in and the handle sticks out
       const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .06;
       it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
     }
   }
+  // the stick you are looking at, if it is in someone and close enough to grab
+  function pullable() {
+    if (g.game.mode !== 'play') return null;
+    const eye = camera.position, dir = g.forward();
+    for (const r of rumped) {
+      if (r.f.state !== 'pinned') continue;
+      for (const p of [r.it.obj.position, r.f.pose.B]) {
+        const d = p.clone().sub(eye), L = d.length();
+        if (L < 2.5 && d.normalize().dot(dir) > .9 && g.clear(eye, p)) return r;
+      }
+    }
+    return null;
+  }
+  const pullOut = r => popOut(r, ({ pig: 'SQUEEEE! RIGHT! THAT DOES IT!', ape: 'RAAAAH!', man: 'Right, that\'s it!' })[r.f.id]);
   function magnetOn(it, foe) {
     it.state = 'magnet'; it.t = 0; it.vel.set(0, 0, 0);
     const field = { it, foe, t: 5.5, hum: 0, off: foe ? V(0, 0, .26) : null };
@@ -560,7 +588,7 @@ export function createArms(g) {
     }
     for (const it of g.items) if (it.type === 'slingshot' && it.obj.visible) { it.pull = (it.pull ?? 0) + ((using === it ? draw : 0) - (it.pull ?? 0))*Math.min(1, dt*(using === it ? 18 : 40)); drawBands(it, it.pull); }
     if (using?.type === 'trombone') blast(using, dt);
-    flyBands(dt); flyWaves(dt); updateRumped();
+    flyBands(dt); flyWaves(dt); updateRumped(dt);
     if (using?.type === 'magnet') {
       const dir = g.forward();
       if ((puff -= dt) <= 0) { puff = .16; g.tone(110, 150, .16, 'sawtooth', .07); }
@@ -643,6 +671,6 @@ export function createArms(g) {
     for (const f of foes) f.tripCool = 0;
   }
 
-  return { puddle: (x, z, life) => addPatch(x, z, wetMat, life), attach: game => { g.game = game; }, press, release, roll, launch, hit, surface, orient, update, reset, blocks, tryCatch, catchable, eye, speed, stunned, tint, shielding, fx,
+  return { puddle: (x, z, life) => addPatch(x, z, wetMat, life), attach: game => { g.game = game; }, press, release, pullable, pullOut, roll, launch, hit, surface, orient, update, reset, blocks, tryCatch, catchable, eye, speed, stunned, tint, shielding, fx,
     patches: () => patches.length, live: () => live.map(l => l.kind), fields: () => fields.length };
 }
