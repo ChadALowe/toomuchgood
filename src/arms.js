@@ -391,7 +391,7 @@ export function createArms(g) {
       if (f.state === 'pinned') out.set(-Math.sin(f.yaw), .55, -Math.cos(f.yaw)).normalize(); // out of the back, angled up
       if (r.slot) out.applyAxisAngle(UP, (r.slot % 2 ? 1 : -1)*(.3 + .12*r.slot));
       // the rounded end goes in and the handle sticks out
-      const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .06 - r.depth*.07;
+      const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .25 - r.depth*.06;
       it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.position.y += .17; // in between the cheeks, not under them
       it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
       if (r.jolt > .01) { // it boings about when somebody bumps, hits or sits on them
