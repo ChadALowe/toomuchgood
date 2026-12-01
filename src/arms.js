@@ -365,7 +365,7 @@ export function createArms(g) {
       const out = f.pose.B.clone().sub(f.pose.P).normalize(); out.y += .5; out.normalize();
       // the rounded end goes in and the handle sticks out
       const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .06;
-      it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
+      it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.position.y += .13; // in between the cheeks, not under them it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
     }
   }
   // the stick you are looking at, if it is in someone and close enough to grab
