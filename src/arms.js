@@ -342,7 +342,7 @@ export function createArms(g) {
       const P = f.pose.P; f.pos.set(P.x, 0, P.z); world.walk(f.pos, .38); f.flung = null;
       f.yaw = Math.atan2(player.pos.x - f.pos.x, player.pos.z - f.pos.z) + Math.PI; g.setPig(f, 'pinned');
     }
-    rumped.push({ it, f, t: 0 });
+    rumped.push({ it, f, t: 0, depth: 0 });
     g.hurtPig(f, 6, .2, it.obj.position.clone(), V(0, 1, 0), 1.5);
     g.SFX.boing(); g.tone(900, 300, .25, 'sine', .15); g.say(OOPS[f.id] ?? 'OOF!'); lab.discover('rump'); g.game.hitMark = .18;
   }
@@ -365,7 +365,7 @@ export function createArms(g) {
       const out = f.pose.B.clone().sub(f.pose.P).normalize(); out.y += .5; out.normalize();
       if (f.state === 'pinned') out.set(-Math.sin(f.yaw), .55, -Math.cos(f.yaw)).normalize(); // out of the back, angled up
       // the rounded end goes in and the handle sticks out
-      const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .06;
+      const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .06 - r.depth*.07;
       it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.position.y += .17; // in between the cheeks, not under them
       it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
     }
@@ -383,6 +383,17 @@ export function createArms(g) {
     }
     return null;
   }
+  // push it in further: it goes a bit deeper each time (three pushes) and they are not happy about it
+  const SHRIEK = { pig: ['OINK!', 'EEEEK!', 'SQUEEEEEE!'], ape: ['OOH!', 'OOH! OOH!', 'AAAAAAH!'], man: ['Oi!', 'OI! STOP IT!', 'YEEEOW!'] };
+  function pushIn(r) {
+    const { f } = r;
+    if (r.depth >= 3) { g.say('It won\'t go any further!'); g.SFX.boing(); return; }
+    r.depth++; f.wob = .7;
+    g.tone(300 + r.depth*150, 900 + r.depth*200, .22, 'sine', .2); g.SFX.boing(); f.cry();
+    g.say((SHRIEK[f.id] ?? ['OOF!', 'OOF!', 'OOF!'])[r.depth - 1]); g.game.hitMark = .18;
+    g.hurtPig(f, 3, 0, f.pose.B.clone(), V(0, 1, 0), 1);
+  }
+  const pushIt = () => { const r = pullable(); if (r) pushIn(r); return !!r; };
   const pullOut = r => popOut(r, ({ pig: 'SQUEEEE! RIGHT! THAT DOES IT!', ape: 'RAAAAH!', man: 'Right, that\'s it!' })[r.f.id]);
   function magnetOn(it, foe) {
     it.state = 'magnet'; it.t = 0; it.vel.set(0, 0, 0);
@@ -673,6 +684,6 @@ export function createArms(g) {
     for (const f of foes) f.tripCool = 0;
   }
 
-  return { puddle: (x, z, life) => addPatch(x, z, wetMat, life), attach: game => { g.game = game; }, press, release, pullable, pullOut, roll, launch, hit, surface, orient, update, reset, blocks, tryCatch, catchable, eye, speed, stunned, tint, shielding, fx,
+  return { puddle: (x, z, life) => addPatch(x, z, wetMat, life), attach: game => { g.game = game; }, press, release, pullable, pullOut, pushIt, roll, launch, hit, surface, orient, update, reset, blocks, tryCatch, catchable, eye, speed, stunned, tint, shielding, fx,
     patches: () => patches.length, live: () => live.map(l => l.kind), fields: () => fields.length };
 }

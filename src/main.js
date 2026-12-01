@@ -405,8 +405,8 @@ function manSit(t) {
 }
 // on all fours with the rump in the air, wriggling
 function pinnedPose(f, t) {
-  const wig = Math.sin(t*7);
-  return makePose({ rig: f.rig, hipY: .62 + Math.abs(Math.sin(t*3.5))*.015, lean: 1.38, twist: wig*.12, headPitch: .35 + Math.sin(t*5)*.1, rawHands: true,
+  const wob = Math.max(0, f.wob ?? 0), wig = Math.sin(t*(7 + wob*14))*(1 + wob*2.5);
+  return makePose({ rig: f.rig, hipY: .62 + Math.abs(Math.sin(t*3.5))*.015, lean: 1.38, twist: wig*.12, headPitch: .35 + Math.sin(t*5)*.1 - wob*.3, rawHands: true,
     hands: { L: V(.22, .05, .62 + wig*.03), R: V(-.22, .05, .62 - wig*.03) }, feet: { L: V(.2, .09, -.3), R: V(-.2, .09, -.3) }, kneePole: V(0, -.3, 1) });
 }
 function manYawn(t) { // a long stretch
@@ -623,7 +623,7 @@ function updatePig(pig, dt) {
       break;
     }
     case 'pinned': // stuck on the floor until somebody pulls the stick out
-      local = pinnedPose(pig, pig.t); wantHead = 0;
+      pig.wob = Math.max(0, (pig.wob ?? 0) - dt); local = pinnedPose(pig, pig.t); wantHead = 0;
       if (pig.t % 1.7 < dt) pig.cry();
       break;
     case 'yawn': // the man stretches, rubs his eyes and goes back to bed… his desk
@@ -888,6 +888,7 @@ function actionUp() {
 }
 // right-click or F throws whatever you're holding
 function throwDown() {
+  if (game.mode === 'play' && !player.held && !grab.held() && arms.pushIt()) return; // empty-handed, looking at a stuck stick: push it in
   if (game.mode !== 'play' || arms.stunned() || player.charge >= 0 || !(player.held || grab.held())) return;
   lab.release(); arms.release(); player.swing = 0; player.charge = 0; player.chargeKind = grab.held() ? 'body' : 'toss';
 }
@@ -1181,6 +1182,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyR') arms.pushIt();
   if (e.code === 'KeyQ') drop();
   if (e.code === 'Space') actionDown();
   if (e.code === 'KeyF') throwDown();
@@ -1225,7 +1227,7 @@ function hud() {
   const tapping = touch.on(), E = tapping ? '' : 'E: ';
   const catching = playing && arms.catchable(), pressing = playing && lab.lookingAtButton(), pulling = playing && !carrying && !!arms.pullable();
   $('prompt').textContent = catching ? (tapping ? 'CATCH IT!' : 'E or click: CATCH IT!') : pressing ? `${E}${tapping ? 'Press' : 'press'} the button`
-    : pulling ? `${E}${tapping ? 'Pull' : 'pull'} the stick out`
+    : pulling ? tapping ? 'Pull the stick out, or push it in' : 'E: pull the stick out  ·  R: push it in'
     : body ? `${E}${tapping ? 'Grab' : 'grab'} ${grab.name(body)}` : !carrying && target ? `${E}${tapping ? 'Pick up' : 'pick up'} ${lab.label(target)}` : '';
   $('bill').textContent = office.bill() ? `Damage bill £${office.bill().toLocaleString('en-GB')}` : '';
   $('grip').style.display = carrying && carrying.hp > 0 ? 'block' : 'none';
@@ -1252,7 +1254,7 @@ function touchButtons(playing, catching, pressing, carrying, body, target, pulli
   else if (h.gadget) act = h.def.mode === 'hold' ? (h.type === 'leaf_blower' ? 'Blow' : 'Hold') : 'Fire';
   else act = { bowling_ball: 'Roll', extinguisher: 'Spray', umbrella: 'Block', magnet: 'Pull' }[h.type] ?? 'Use';
   touch.show({ playing, act, ready: !!(h || carrying || near || catching || pressing),
-    grab: carrying ? 'Put down' : h && near && !pressing ? near : '', toss: !carrying && h && !plain ? 'Throw' : '', drop: !carrying && h ? 'Put back' : '' });
+    grab: carrying ? 'Put down' : h && near && !pressing ? near : '', toss: pulling && !h ? 'Push in' : !carrying && h && !plain ? 'Throw' : '', drop: !carrying && h ? 'Put back' : '' });
 }
 function separate() { // the two of them can't stand inside each other
   const busy = f => [...SEATED, ...LIMP, 'getup', 'frozen', 'eat', 'climb', 'yawn'].includes(f.state);

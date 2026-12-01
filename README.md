@@ -29,7 +29,7 @@ The gorilla and the man ignore you unless you hit them. You win once you have kn
 Anything you hold can be thrown. You can pick it up where it lands; if you leave it, it goes back to its place.
 The jelly stick is as long as the bat but bends on springs: it whips round when you swing it, wobbles when you stop and flops about when thrown.
 The novelty rack: a **rubber band slingshot** (hold to stretch, let go to fire; bands ricochet), a **trombone** (hold to play: look up and down to change the note, and stand well back), **The Tickler** (a feather duster that leaves people too busy giggling to hit you), a **Massive Marrow**, and a **String of Sausages** that whips about on springs like the jelly stick.
-Throw the jelly stick or the sausages at someone who is down and it lodges in their rump. A foe who is still in the fight ends up pinned on all fours, wriggling, until you walk up and press E to pull it out (or they work it loose after a while), then they get up and come for you.
+Throw the jelly stick or the sausages at someone who is down and it lodges in their rump. A foe who is still in the fight ends up pinned on all fours, wriggling, until you walk up and press E to pull it out (or R to push it in further: three pushes, each worse than the last). If you leave it they work it loose after a while, and once it is out they get up and come for you.
 A **pillow** (on the armchair) sends an angry man back to sleep, and a **whoopee cushion** (on the filing cabinet) makes a noise when anyone steps on it.
 Weapons behave differently in the air, and a thrown Lab gadget breaks and misfires on everyone nearby, **including you**.
 
