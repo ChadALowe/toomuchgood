@@ -338,7 +338,7 @@ export function createArms(g) {
   const OOPS = { pig: 'OINK! Not the BUM!', ape: 'OOH! OOH! AAAH!', man: 'OI! My BACKSIDE!' };
   function stickInRump(it, f) {
     it.state = 'rump'; it.t = 0; it.vel.set(0, 0, 0); it.obj.scale.setScalar(.9);
-    if (f.state === 'ragdoll' && f.hp > 5) { // pin them where they lie, rump towards you
+    if ((f.state === 'ragdoll' || f.state === 'getup') && f.hp > 0) { // pin them where they lie, rump towards you
       const P = f.pose.P; f.pos.set(P.x, 0, P.z); world.walk(f.pos, .38); f.flung = null;
       f.yaw = Math.atan2(player.pos.x - f.pos.x, player.pos.z - f.pos.z) + Math.PI; g.setPig(f, 'pinned');
     }
@@ -399,7 +399,7 @@ export function createArms(g) {
     if (it.struck.has(f.id)) return false;
     it.struck.add(f.id);
     if (s.misfire) { g.hurtPig(f, s.dmg, s.knock, p, it.vel, 2.5); misfire(it, s.misfire); if (it.state === 'flying') g.consume(it); return true; }
-    if (s.rump && (f.state === 'ragdoll' || f.state === 'ko')) { stickInRump(it, f); return true; }
+    if (s.rump && (f.state === 'ragdoll' || f.state === 'getup' || f.state === 'ko')) { stickInRump(it, f); return true; }
     if (s.stick && stickTo(it, f)) { g.consume(it); return true; }
     if (s.magnet) { g.hurtPig(f, s.dmg, s.knock, p, it.vel, 2.5); magnetOn(it, f); return true; }
     if (s.ball) { if (ballHit(f, it, it.downed, it.vel)) it.vel.multiplyScalar(.8); return false; }

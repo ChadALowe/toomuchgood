@@ -663,13 +663,13 @@ function updatePig(pig, dt) {
     }
     case 'ragdoll':
       pig.doll.step(dt, world); pig.pose = pig.doll.pos;
-      if (pig.t > 1.6 && (pig.doll.energy < .0009 || pig.t > 4.2) && !pig.flung && (pig.pose.P.y < 1.25 || pig.t > 9) && !(lab.moon() && pig.t < 4)) {
+      if (pig.t > 3 && (pig.doll.energy < .0009 || pig.t > 6) && !pig.flung && (pig.pose.P.y < 1.25 || pig.t > 10) && !(lab.moon() && pig.t < 4)) { // down long enough to line up a throw
         pig.from = {}; for (const n of NAMES) pig.from[n] = pig.doll.pos[n].clone();
         pig.pos.set(pig.doll.pos.P.x, 0, pig.doll.pos.P.z); world.walk(pig.pos, .38); pig.yaw = faceYaw(pig); setPig(pig, 'getup');
       }
       break;
     case 'getup': {
-      const u = pig.t / 1.35;
+      const u = pig.t / 2;
       const crouch = toWorld(makePose({ rig: pig.rig, hipY: .5, lean: .75, headPitch: -.45, hands: { L: V(.38,.3,.5), R: V(-.38,.3,.5) },
         feet: { L: V(.24,.17,.12), R: V(-.24,.17,-.2) } }), pig.pos, pig.yaw, pig.scale);
       pig.pose = u < .55 ? blendPose(pig.from, crouch, ease(u/.55)) : blendPose(crouch, toWorld(stand(0), pig.pos, pig.yaw, pig.scale), ease((u - .55)/.45));
