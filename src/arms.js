@@ -349,7 +349,9 @@ export function createArms(g) {
         it.obj.scale.setScalar(1); drop(it, V(rand(-1, 1), 2.6, rand(-1, 1))); g.SFX.boing(); rumped.splice(i, 1); continue;
       }
       const out = f.pose.B.clone().sub(f.pose.P).normalize(); out.y += .5; out.normalize();
-      it.obj.position.copy(f.pose.B).addScaledVector(out, .1); it.obj.quaternion.setFromUnitVectors(UP, out);
+      // the rounded end goes in and the handle sticks out
+      const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .06;
+      it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
     }
   }
   function magnetOn(it, foe) {
