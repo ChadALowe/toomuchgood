@@ -363,9 +363,11 @@ export function createArms(g) {
       if (it.state !== 'rump') { rumped.splice(i, 1); continue; }
       if (!f.pose || !stuckStates.includes(f.state) || (f.state === 'pinned' && r.t > 16)) { popOut(r); continue; } // they get up, or work it loose
       const out = f.pose.B.clone().sub(f.pose.P).normalize(); out.y += .5; out.normalize();
+      if (f.state === 'pinned') out.set(-Math.sin(f.yaw), .55, -Math.cos(f.yaw)).normalize(); // out of the back, angled up
       // the rounded end goes in and the handle sticks out
       const tip = (it.type === 'sausage' ? 1.02 : .80)*.9 - .06;
-      it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.position.y += .13; // in between the cheeks, not under them it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
+      it.obj.position.copy(f.pose.B).addScaledVector(out, tip); it.obj.position.y += .17; // in between the cheeks, not under them
+      it.obj.quaternion.setFromUnitVectors(UP, out.clone().negate());
     }
   }
   // the stick you are looking at, if it is in someone and close enough to grab
