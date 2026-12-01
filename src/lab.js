@@ -33,6 +33,13 @@ export const DISCOVERIES = [
   ['bodyslam', 'Human bowling', 'Pick up whoever is down. Aim at whoever is not.'],
   ['window', 'Fresh air', 'It was a bit stuffy in the office.'],
   ['redecorate', 'Redecorating', 'Break ten things before the day is out.'],
+  ['sleepy', 'Sweet dreams', 'Some people just need a pillow.'],
+  ['tickle', 'Tickled pink', 'Feathers, and a very short temper.'],
+  ['ping', 'Ping!', 'Stretch it. Let go. Say sorry later.'],
+  ['toot', 'Blow your own trombone', 'Look up and down while you play. Stand well back.'],
+  ['whoopee', 'Whoopee!', 'Some seats make a noise. So does the floor.'],
+  ['bangers', 'Bangers!', 'A very long link of breakfast.'],
+  ['treefall', 'Timber!', 'Everybody falls out of a tree eventually.'],
 ];
 
 export const GADGETS = {
@@ -48,10 +55,12 @@ export const SPECIALS = {
   bee_jar: { label: 'Jar of Bees', mystery: 'buzzing jar', dmg: 4, knock: .2, r: .1, sound: 'smash', special: 'bees' },
   pie: { label: 'Cream Pie', mystery: 'baked something', dmg: 3, knock: .1, r: .12, sound: 'slap', special: 'pie' },
   bananas: { label: 'Bunch of Bananas', mystery: 'yellow bunch', dmg: 2, knock: .1, r: .09, sound: 'thud', special: 'snack' },
+  pillow: { label: 'Pillow', dmg: 1, knock: .1, r: .13, sound: 'slap', special: 'snooze' },
+  whoopee: { label: 'Whoopee Cushion', dmg: 1, knock: 0, r: .1, sound: 'slap', speed: .8, special: 'whoopee' },
   gold_chicken: { label: 'THE GOLDEN CHICKEN', mystery: 'golden legend', dmg: 30, knock: 3, r: .17, sound: 'squeak', special: 'storm', bounce: .8 },
 };
 
-const FREE = ['chase', 'attack', 'charge', 'return', 'dance', 'panic', 'blind', 'eat', 'gloat', 'climb']; // on their feet
+const FREE = ['chase', 'attack', 'charge', 'return', 'dance', 'panic', 'blind', 'eat', 'gloat', 'climb', 'yawn']; // on their feet
 export const SEATED = ['sit', 'notice', 'standup'];
 export const LIMP = ['ragdoll', 'float', 'grabbed', 'carried', 'ko'];
 
@@ -244,6 +253,9 @@ export function createLab(g) {
         if (calm(at, f)) return true;
         if (f === pig) g.say('I am NOT a monkey!');
         return false;
+      case 'snooze':
+        if (snooze(at, f)) return true;
+        return false;
       case 'storm':
         storm = 5; stormDrop = 0; g.say('CHICKEN STORM!'); g.SFX.win(); return true;
       default: return false;
@@ -256,9 +268,19 @@ export function createLab(g) {
     ape.snack = g.prop('bananas'); g.say('Ooh… bananas!'); discover('peace');
     return true;
   }
+  // a pillow for the man: he yawns, stretches and goes back to sleep at his desk
+  function snooze(at, hit) {
+    const man = foes.find(f => f.id === 'man');
+    if (man.hp <= 0 || !man.angry || LIMP.includes(man.state) || man.state === 'frozen' || man.state === 'yawn') return false;
+    if (hit !== man && Math.hypot(at.x - man.pos.x, at.z - man.pos.z) > 1.5) return false;
+    rouse(man); man.angry = false; g.setPig(man, 'yawn'); g.say('Ooh… a pillow… *yawn*'); discover('sleepy');
+    return true;
+  }
+  const parp = () => { g.tone(95, 55, .55, 'sawtooth', .3); g.tone(130, 70, .35, 'square', .1, .06); g.noise(.45, 260, .3); };
   // special items that stay where they land
   function landed(it) {
-    if (it.def.special === 'peel') {
+    if (it.def.special === 'snooze') snooze(it.obj.position, null);
+    if (it.def.special === 'peel' || it.def.special === 'whoopee') {
       it.state = 'trap'; it.t = 0; it.vel.set(0,0,0);
       it.obj.position.y = .035; it.obj.rotation.set(0, it.obj.rotation.y, 0); traps.push(it); return true;
     }
@@ -489,12 +511,18 @@ export function createLab(g) {
       it.t += dt;
       const used = () => { traps.splice(i, 1); it.state = 'gone'; it.t = 0; it.obj.visible = false; };
       const f = foes.find(f => f.hp > 0 && FREE.includes(f.state) && Math.hypot(f.pos.x - it.obj.position.x, f.pos.z - it.obj.position.z) < .5);
-      if (f) {
+      const cushion = it.def.special === 'whoopee';
+      if (f && cushion) {
+        used(); discover('whoopee'); g.say('PBBBBBBT! Not me!'); parp();
+        f.angry = true; f.cooldown = Math.max(f.cooldown, 2.5);
+        g.hurtPig(f, 3, .9, f.pose.H.clone(), V(0, 1, 0), 2.2);
+      } else if (f) {
         used(); discover('slip'); g.say('WHOOPS!'); g.tone(500, 1400, .3, 'sine', .2);
         const back = V(-Math.sin(f.yaw), 0, -Math.cos(f.yaw));
         f.angry = true; g.hurtPig(f, 10, 5, f.pose.H.clone(), back.clone().setY(.2), 3.5);
         if (f.state === 'ragdoll') f.doll.push(f.doll.pos.anL, back.multiplyScalar(-4).setY(2.5), .3);
       } else if (it.t > 1 && g.game.mode === 'play' && Math.hypot(player.pos.x - it.obj.position.x, player.pos.z - it.obj.position.z) < .3) {
+        if (cushion) { used(); discover('whoopee'); parp(); g.say('PBBBBBT! Oh no.'); player.shake = Math.max(player.shake, .1); continue; }
         used(); discover('owngoal'); player.slip = 1.5; g.hurtPlayer(4, g.forward().setY(0).normalize(), 3); g.say('You slipped!');
       } else if (it.t > 40) { traps.splice(i, 1); g.resetItem(it); }
     }

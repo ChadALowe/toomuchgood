@@ -19,7 +19,8 @@ M = {k: mat(k, v, r) for k, v, r in [
  ("steel","9AA3AD",.3), ("iron","2E3136",.45), ("fish","6F9FB4",.45), ("belly","D5E2E4",.5), ("floor","8A6A4B",.8),
  ("floor2","7F6143",.8), ("wall","C9D3D0",.95), ("trim","EDE9DF",.8), ("cork","A97F55",1), ("screen","2D5C8F",.25),
  ("screen2","1F3040",.25), ("glow","BFE4FF",.3), ("chairfab","394257",.95), ("pink","E58A92",.7), ("jelly","000000",.05),
- ("bark","5B402A",.92), ("bark2","7A5736",.88), ("leaf2","6DB35A",.85)]}
+ ("bark","5B402A",.92), ("bark2","7A5736",.88), ("leaf2","6DB35A",.85),
+ ("brass","E0A82E",.25), ("marrow","4F8A3A",.6), ("marrow2","86B64A",.6), ("sausage","C65B4B",.4), ("fa","F26B8A",.8), ("fb","FFD84D",.8), ("fc","58C8FF",.8)]}
 
 def box(c, s, m, rot=None, bevel=0.0):
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
@@ -177,12 +178,56 @@ make("laptop", [box((0,0,.01),(.34,.24,.02),"lgrey",bevel=.004), box((0,-.01,.02
     box(lid_c + Vector((0,-math.cos(a),math.sin(a)))*.0068,(.31,.004,.205),"screen",rot=('X',-a)),
     box(lid_c + Vector((0,math.cos(a),-math.sin(a)))*.0068,(.05,.004,.03),"yellow",rot=('X',-a))])
 
+# ---- novelty weapons: grip at the origin, pointing up +Z unless said otherwise ----
+# rubber band slingshot: forked handle, the bands are drawn by the game so they can stretch
+make("slingshot", [tube([((0,0,-.13),.026),((0,0,-.10),.022),((0,0,.06),.020),((0,0,.10),.026)],"wood_d",8),
+    tube([((0,0,.09),.026),((-.055,0,.15),.020),((-.075,0,.20),.017)],"wood_d",7), tube([((0,0,.09),.026),((.055,0,.15),.020),((.075,0,.20),.017)],"wood_d",7),
+    box((-.075,0,.205),(.03,.03,.03),"red"), box((.075,0,.205),(.03,.03,.03),"red"),
+    tube([((0,0,-.13),.03),((0,0,-.10),.03)],"yellow",8)])
+# trombone: mouthpiece towards -Z, bell flaring towards +Z. Held in the middle, by the slide.
+tb = [tube([((0,-.04,-.30),.026),((0,-.04,-.26),.014)],"brass",8), tube([((0,-.04,-.26),.011),((0,-.04,.02),.012)],"brass",8),
+      tube([((0,-.04,.02),.012),((0,-.04,.62),.012)],"steel",6), tube([((0,.04,.02),.012),((0,.04,.62),.012)],"steel",6),
+      tube([((0,-.04,.62),.013),((0,-.012,.675),.013),((0,.012,.675),.013),((0,.04,.62),.013)],"brass",6),
+      tube([((0,.04,.02),.012),((0,.07,-.03),.013),((0,.10,-.01),.013),((0,.10,.15),.014)],"brass",6),
+      tube([((0,.10,.15),.014),((0,.10,.4),.022),((0,.10,.55),.06),((0,.10,.64),.13)],"brass",12),
+      tube([((0,-.04,.20),.014),((0,.04,.20),.014)],"brass",6)]
+make("trombone", tb)
+# the tickler: a feather duster
+fe = [tube([((0,0,-.16),.017),((0,0,.02),.013),((0,0,.34),.010)],"wood_d",7), tube([((0,0,.30),.022),((0,0,.38),.016)],"red",8)]
+for k in range(16):
+    a = k*math.tau/16 + (k%2)*.2; lean = .55 + .3*(k%3)/2
+    base = Vector((0,0,.38)); tip = base + Vector((math.cos(a)*math.sin(lean), math.sin(a)*math.sin(lean), math.cos(lean)))*(.33 + .06*(k%4))
+    mid = base.lerp(tip,.55) + Vector((math.cos(a)*.03, math.sin(a)*.03, 0))
+    fe.append(loft("feather",[(base,.008,.006),(mid,.05,.012),(tip,.004,.004)],M[("fa","fb","fc","white")[k%4]],5))
+make("tickler", fe)
+# massive marrow: a big stripy marrow with a stalk for a handle
+mz = [tube([((0,0,-.16),.022),((0,0,-.10),.03),((0,0,-.04),.045)],"bark2",7),
+      loft("body",[((0,0,-.05),.05,.05),((0,0,.12),.105,.105),((0,0,.42),.145,.145),((0,0,.70),.13,.13),((0,0,.86),.075,.075),((0,0,.92),.02,.02)],M["marrow"],10)]
+for k in range(5):
+    a = k*math.tau/5
+    mz.append(loft("stripe",[((math.cos(a)*.11,math.sin(a)*.11,.14),.012,.012),((math.cos(a)*.15,math.sin(a)*.15,.42),.012,.012),((math.cos(a)*.135,math.sin(a)*.135,.70),.010,.010)],M["marrow2"],4))
+make("marrow", mz)
+# the string of sausages: the game builds the links, this is the handle
+make("sausage", [tube([((0,0,-.15),.036),((0,0,-.13),.030),((0,0,.09),.028),((0,0,.10),.034)],"black",10),
+    tube([((0,0,.075),.044),((0,0,.115),.044)],"red",10), tube([((0,0,-.15),.040),((0,0,-.12),.040)],"red",10)])
+# a pillow, lying flat
+make("pillow", [flat((0,0,0),(.21,.15,.06),"white"), box((0,0,.052),(.30,.015,.012),"sky"), box((0,0,.052),(.015,.20,.012),"sky")])
+# whoopee cushion: a flat pink balloon with a little nozzle
+make("whoopee", [flat((0,0,0),(.13,.12,.028),"pink"), tube([((.12,0,0),.016),((.18,0,0),.011)],"pink",6)])
+
 # ---- furnishings ----
 parts = [box((.5,0,1.55),(5.2,.07,1.55),"wood_d",bevel=.02), box((.5,-.04,1.55),(5.05,.03,1.40),"cork")]
 for x in (-1.5,-.5,.5,1.5,2.5):
     for dx in (-.07,.07):
         parts.append(tube([((x+dx,-.05,1.28),.014),((x+dx,-.15,1.30),.014)],"steel",6))
 rack = make("rack", parts)
+def make_rack(name, xs, width):
+    ps = [box((0,0,1.55),(width,.07,1.55),"wood_d",bevel=.02), box((0,-.04,1.55),(width-.15,.03,1.40),"cork")]
+    for x in xs:
+        for dx in (-.07,.07):
+            ps.append(tube([((x+dx,-.05,1.28),.014),((x+dx,-.15,1.30),.014)],"steel",6))
+    return make(name, ps)
+rack2 = make_rack("rack2", (-1.6,-.8,0,.8,1.6), 4.4)
 parts = [box((0,0,.72),(1.7,.65,.06),"wood",bevel=.012), box((0,0,.28),(1.55,.55,.03),"wood_d")]
 for x in (-.78,.78):
     for y in (-.26,.26): parts.append(box((x,y,.35),(.06,.06,.70),"wood_d"))

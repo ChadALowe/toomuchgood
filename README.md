@@ -1,8 +1,8 @@
 # Office Hog
 
 A low-poly, first-person office brawl for the web browser, with ragdoll physics.
-A pig sits at her two-monitor desk using her phone. A gorilla in a striped bobble hat works on a laptop up a tree that grows through the office, and a man in a grey puffer jacket works at a third desk with his shoes off underneath it. You can take the shoes and throw them.
-Throw things at them, or grab a weapon from the wall: a frying pan, foam bat, giant fish, inflatable hammer or the wobbly jelly stick.
+A pig sits at her two-monitor desk using her phone. A gorilla in a striped bobble hat works on a laptop up a tree that grows through the office, and a man in a grey puffer jacket is fast asleep at a third desk with his shoes off underneath it. You can take the shoes and throw them.
+Throw things at them, or grab a weapon from the wall: a frying pan, foam bat, giant fish, inflatable hammer or the wobbly jelly stick. A second rack on the east wall has the novelty weapons.
 
 ## Play
 
@@ -28,6 +28,8 @@ The gorilla and the man ignore you unless you hit them. You win once you have kn
 
 Anything you hold can be thrown. You can pick it up where it lands; if you leave it, it goes back to its place.
 The jelly stick is as long as the bat but bends on springs: it whips round when you swing it, wobbles when you stop and flops about when thrown.
+The novelty rack: a **rubber band slingshot** (hold to stretch, let go to fire; bands ricochet), a **trombone** (hold to play: look up and down to change the note, and stand well back), **The Tickler** (a feather duster that leaves people too busy giggling to hit you), a **Massive Marrow**, and a **String of Sausages** that whips about on springs like the jelly stick.
+A **pillow** (on the armchair) sends an angry man back to sleep, and a **whoopee cushion** (on the filing cabinet) makes a noise when anyone steps on it.
 Weapons behave differently in the air, and a thrown Lab gadget breaks and misfires on everyone nearby, **including you**.
 
 The Lab also has a bowling ball, boomerang, toilet plunger, fire extinguisher, umbrella and giant magnet.
@@ -60,7 +62,7 @@ The Settings button in the menu changes look speed, music and effects volume, sl
 
 ## The Lab
 
-A second room behind the office doorway is full of unusual items. There are 29 discoveries to find, and the
+A second room behind the office doorway is full of unusual items. There are 36 discoveries to find, and the
 in-game journal gives hints. Finding them all unlocks a reward. Progress is saved in your browser where it allows it.
 
 ## Project layout

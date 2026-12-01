@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { NAMES, makePose, blendPose, Ragdoll, PigBody, PIG_RIG, APE_RIG } from './pig.js';
 import { createLab, GADGETS, SPECIALS, SEATED, LIMP, DISCOVERIES } from './lab.js';
-import { createArms, EXTRA_MELEE, TOOLS, THROWN } from './arms.js';
+import { createArms, EXTRA_MELEE, NOVELTY_MELEE, TOOLS, THROWN } from './arms.js';
 import { createOffice } from './office.js';
 import { createGrab } from './grab.js';
 import { createFeel, DEFAULTS } from './feel.js';
@@ -114,6 +114,7 @@ keep('keyboard', prop('keyboard', -2.16, .773, 2.95, Math.PI/2));
 prop('mouse', -2.16, .773, 2.59, Math.PI/2);
 keep('mug', prop('mug', -2.42, .838, 3.58, 2.5));
 prop('rack', -4.94, 0, .7, Math.PI/2);
+prop('rack2', 4.94, 0, 1.8, -Math.PI/2); // the novelty rack, on the east wall
 prop('table', 4.2, 0, .5, -Math.PI/2);
 const cabinetObj = prop('cabinet', 4.55, 0, -3.9, 0);
 prop('armchair', 2.2, 0, -3.95, 0);
@@ -246,7 +247,7 @@ const MELEE = {
 Object.assign(THROW, SPECIALS);
 MELEE.glove = { label: 'Spring Boxing Glove', mystery: 'springy something', dmg: 12, knock: 3, time: .7, reach: 3.0, sound: 'boing', force: 10 };
 for (const n of ['shoe_l', 'shoe_r']) THROW[n] = { label: "The Man's Shoe", dmg: 9, knock: .5, r: .075, sound: 'thud' };
-Object.assign(MELEE, EXTRA_MELEE);
+Object.assign(MELEE, EXTRA_MELEE, NOVELTY_MELEE);
 const items = [];
 function addItem(type, x, y, z, yaw = 0, roll = 0) {
   const melee = !!MELEE[type], gadget = !!GADGETS[type], tool = !!TOOLS[type];
@@ -254,11 +255,13 @@ function addItem(type, x, y, z, yaw = 0, roll = 0) {
   const def = melee ? MELEE[type] : gadget ? GADGETS[type] : tool ? TOOLS[type] : THROW[type];
   const it = { type, melee, gadget, tool, def, shot: def, obj, home: { p: V(x, y, z), q: obj.quaternion.clone() },
     state: 'home', vel: V(), spin: V(), t: 0 };
-  if (type === 'jelly') it.jelly = createJelly(obj, protos, camera);
+  if (type === 'jelly' || type === 'sausage') it.jelly = createJelly(obj, protos, camera, type);
   items.push(it); return it;
 }
 ['pan','bat','fish','hammer'].forEach((n, i) => addItem(n, -4.78, [1.42, 1.25, 1.22, 1.28][i], .7 + [1.5, .5, -.5, -1.5][i], Math.PI/2));
 addItem('jelly', -4.78, 1.27, -1.8, Math.PI/2);
+['slingshot', 'tickler', 'sausage', 'marrow', 'trombone'].forEach((n, i) => addItem(n, 4.78, [1.30, 1.27, 1.27, 1.27, 1.29][i], 1.8 + [-1.6, -.8, 0, .8, 1.6][i], -Math.PI/2));
+addItem('pillow', 2.2, .50, -3.95, 2.2); addItem('whoopee', 4.52, 1.275, -3.68, .4); // on the armchair, and on top of the cabinet
 addItem('mug', 4.1, .815, -.18, 2.2); addItem('stapler', 4.08, .79, .12, 1.2);
 addItem('throw_keyboard', 4.12, .78, .52, -Math.PI/2); addItem('chicken', 4.12, .885, .94, -Math.PI/2);
 addItem('plant', 4.14, .90, 1.23); addItem('mug', -1.28, .84, -1.45, .8);
@@ -319,6 +322,23 @@ const man = makeFoe({ id: 'man', file: manFile, root: 'Man', rig: PIG_RIG, maxHp
 ape.chair.visible = false; // he sits on a branch, not a chair
 const CLIMB = V(1.2, 0, -1.2); // where he starts climbing back up the trunk
 const foes = [pig, ape, man];
+// floating Zs over the sleeping man
+const zzzTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.font = '900 52px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = 7; x.strokeStyle = '#1c2b4a'; x.strokeText('Z', 32, 34); x.fillStyle = '#ffffff'; x.fillText('Z', 32, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const zeds = []; let zedT = 0;
+function updateZeds(dt) {
+  const sleeping = man.hp > 0 && man.state === 'sit' && man.pose && game.mode === 'play';
+  if (sleeping && (zedT -= dt) <= 0) {
+    zedT = 1.05;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: zzzTex, transparent: true, depthWrite: false })); sp.position.copy(man.pose.H).add(V(.05, .3, .12)); sp.scale.setScalar(.12);
+    scene.add(sp); zeds.push({ sp, t: 0, drift: rand(-.25, .25) });
+    if (Math.hypot(player.pos.x - man.pos.x, player.pos.z - man.pos.z) < 7) tone(95, 70, .7, 'sawtooth', .05); // a snore
+  }
+  for (let i = zeds.length - 1; i >= 0; i--) {
+    const z = zeds[i]; z.t += dt; z.sp.position.y += .24*dt; z.sp.position.x += z.drift*dt; z.sp.scale.setScalar(.12 + z.t*.1); z.sp.material.opacity = Math.max(0, 1 - z.t/2.2);
+    if (z.t > 2.2 || !sleeping && z.t > .6) { scene.remove(z.sp); z.sp.material.dispose(); zeds.splice(i, 1); }
+  }
+}
 const toWorld = (J, pos, yaw, s = 1) => {
   const out = {}; for (const n of NAMES) out[n] = J[n].clone().multiplyScalar(s).applyAxisAngle(V(0,1,0), yaw).add(pos); return out;
 };
@@ -376,13 +396,18 @@ function apeBeat(t) {
     elbowPole: { L: V(1, -.2, 0), R: V(-1, -.2, 0) }, feet: { L: V(.28,.17,.08), R: V(-.28,.17,-.08) } });
 }
 
+// the man is fast asleep at his desk, head on his arms
 function manSit(t) {
-  const tap = n => Math.max(0, Math.sin(t*10 + n))*.03*(Math.sin(t*1.1 + 2) > -.5);
-  return makePose({ hipY: .66, lean: .10, headPitch: .14 + Math.sin(t*.55)*.05,
-    hands: { L: V(.14, .86 + tap(0), .50), R: V(-.14, .86 + tap(2.1), .50) }, elbowPole: { L: V(1, -.5, -.3), R: V(-1, -.5, -.3) },
+  const breathe = Math.sin(t*1.5), twitch = Math.max(0, Math.sin(t*.37 + 1))*Math.max(0, Math.sin(t*9))*.01;
+  return makePose({ hipY: .64, lean: .52 + breathe*.012, headPitch: .85 + breathe*.02,
+    hands: { L: V(.17, .80 + twitch, .50), R: V(-.17, .80, .46) }, elbowPole: { L: V(1, -.2, .2), R: V(-1, -.2, .2) },
     feet: { L: V(.17, .17, .38), R: V(-.17, .17, .41) }, kneePole: V(0, 1, .6) });
 }
-
+function manYawn(t) { // a long stretch
+  const u = Math.min(t/2.4, 1), s = Math.sin(u*Math.PI);
+  return makePose({ hipY: .875, lean: -.14*s, headPitch: -.45*s, hands: { L: V(.3 - s*.1, .86 + s*.95, .05), R: V(-.3 + s*.1, .86 + s*.95, .05) },
+    feet: { L: V(.22, .17, 0), R: V(-.22, .17, 0) } });
+}
 const keys3 = (u, list) => { // interpolate between [time, vector] keys
   for (let i = 1; i < list.length; i++) if (u <= list[i][0])
     return list[i-1][1].clone().lerp(list[i][1], ease((u - list[i-1][0]) / (list[i][0] - list[i-1][0])));
@@ -444,6 +469,7 @@ function knockOffChair(pig, point, impulse, force) {
   knockdown(pig, point, shove);
   // the chair rolls out from under them, backwards and away from the hit (it can't hurt you)
   if (!pig.noChair) { pig.chairVel.set(Math.sin(pig.homeYaw)*-2.2, 0, flat.z*1.4); pig.chairHit = true; }
+  if (pig === ape) lab.discover('treefall');
   say(pig.shout);
 }
 function hurtPig(pig, dmg, knock, point, dir, force) {
@@ -476,7 +502,7 @@ function hurtPig(pig, dmg, knock, point, dir, force) {
   else {
     pig.flinchAt.copy(point); pig.flinchVel.addScaledVector(impulse, .55 / pig.toughness);
     pig.cry();
-    if (['attack', 'charge', 'return', 'eat', 'climb'].includes(pig.state)) { setPig(pig, 'chase'); pig.cooldown = .5; }
+    if (['attack', 'charge', 'return', 'eat', 'climb', 'yawn'].includes(pig.state)) { setPig(pig, 'chase'); pig.cooldown = .5; }
   }
   return true;
 }
@@ -567,7 +593,7 @@ function updatePig(pig, dt) {
         pig.pos.copy(CLIMB); pig.yaw = Math.PI; setPig(pig, 'climb'); // face the trunk
       } else if (!isApe && (Math.hypot(pig.pos.x - door.x, pig.pos.z - door.z) < .35 || pig.t > 9)) {
         pig.pos.copy(pig.seat); pig.yaw = pig.homeYaw; pig.chair.position.copy(pig.chairHome); pig.chair.rotation.y = pig.homeYaw;
-        pig.chairVel.set(0,0,0); pig.idle = 0; setPig(pig, 'sit'); say(pig.hasPhone ? 'Hmph.' : 'Back to work.');
+        pig.chairVel.set(0,0,0); pig.idle = 0; setPig(pig, 'sit'); say(pig.hasPhone ? 'Hmph.' : pig === man ? 'Zzzzzz…' : 'Back to work.');
       }
       break;
     }
@@ -584,6 +610,11 @@ function updatePig(pig, dt) {
       }
       break;
     }
+    case 'yawn': // the man stretches, rubs his eyes and goes back to bed… his desk
+      if (pig.angry) { setPig(pig, 'chase'); local = stand(pig.t); break; }
+      local = manYawn(pig.t); wantHead = 0;
+      if (pig.t > 2.6) setPig(pig, 'return');
+      break;
     case 'attack': {
       const a = ATTACKS[pig.attack], u = pig.t / a.time;
       if (u < a.hit - .1) turnTo(pig, faceYaw(pig), 4.5, dt);
@@ -781,12 +812,14 @@ function hold(it) {
   if (it.type === 'plant') it.obj.position.set(-.03, .08, -.05);
   if (it.type.startsWith('shoe')) { it.obj.rotation.set(.25, 1.25, .1); it.obj.position.set(-.02, .05, -.02); it.obj.scale.setScalar(.85); }
   if (it.gadget) { it.obj.rotation.set(0, .06, 0); it.obj.scale.setScalar(it.type === 'leaf_blower' ? .78 : .9); it.obj.position.set(-.02, .02, -.02); if (it.type === 'leaf_blower') it.obj.position.set(-.05, .03, -.04); }
-  if (it.type === 'peel' || it.type === 'pie') it.obj.position.set(-.02, .06, -.03);
+  if (it.type === 'peel' || it.type === 'pie' || it.type === 'whoopee') it.obj.position.set(-.02, .06, -.03);
+  if (it.type === 'pillow') { it.obj.position.set(-.02, .04, -.02); it.obj.rotation.set(.35, .4, 0); it.obj.scale.setScalar(.9); }
   if (it.type === 'throw_keyboard') it.obj.rotation.set(.5, .2, 0);
   if (it.type === 'chicken') it.obj.rotation.set(0, 1.9, 0);
   const grip = { // [x, y, z], [turn x, y, z], size
     boomerang: [[0,0,0], [-.2,.5,.25], .6], bowling_ball: [[.01,.01,-.05], [0,.4,0], .44], extinguisher: [[-.06,.02,-.06], [0,2.7,0], .58],
-    umbrella: [[0,0,0], [-.75,0,-.15], .58], magnet: [[0,0,0], [-.45,.3,0], .62] }[it.type];
+    umbrella: [[0,0,0], [-.75,0,-.15], .58], magnet: [[0,0,0], [-.45,.3,0], .62],
+    slingshot: [[.02,.0,0], [-.1,0,0], 1.15], trombone: [[0,.04,-.02], [-1.45,.05,0], .72] }[it.type];
   if (grip) { it.obj.position.set(...grip[0]); it.obj.rotation.set(...grip[1]); it.obj.scale.setScalar(grip[2]); }
   tone(420, 640, .08, 'sine', .15);
 }
@@ -828,7 +861,7 @@ function actionDown() {
   } else { player.charge = 0; player.chargeKind = 'use'; }
 }
 function actionUp() {
-  lab.release(); arms.release();
+  lab.release(); arms.release(true);
   if (player.charge < 0 || player.chargeKind === 'toss') return;
   const power = clamp(player.charge/.7, 0, 1), it = player.held; player.charge = -1;
   if (player.chargeKind === 'body') return grab.hurl(power);
@@ -920,8 +953,8 @@ function updateItems(dt) {
           it.vel.addScaledVector(n, -into*(1 + (it.shot.bounce ?? .35))).multiplyScalar(it.shot.ricochet ? .86 : .74);
           it.spin.multiplyScalar(.7);
           if (it.shot === THROWN[it.type] && arms.surface(it, n, speed)) break;
-          if (it.shot.special && !['peel', 'snack'].includes(it.shot.special) && speed > 1.5) { if (lab.impact(it, null)) { consume(it); break; } }
-          if (it.shot.special === 'peel' && n.y > .7 && p.y < .3) { lab.landed(it); break; }
+          if (it.shot.special && !['peel', 'snack', 'snooze', 'whoopee'].includes(it.shot.special) && speed > 1.5) { if (lab.impact(it, null)) { consume(it); break; } }
+          if (['peel', 'snooze', 'whoopee'].includes(it.shot.special) && n.y > .7 && p.y < .3) { lab.landed(it); break; }
           if (speed > 3) { if (it.shot.smash) { breakItem(it); break; } if (!it.shot.ricochet) SFX[it.shot.sound === 'squeak' ? 'squeak' : 'thud'](); breakItem(it); }
         }
       }
@@ -1023,6 +1056,11 @@ function swingHit(it) {
   if (hurtPig(target, it.def.dmg, it.def.knock, point, push, it.def.force)) {
     SFX[it.def.sound]();
     if (it.type === 'glove') { lab.discover('punch'); target.flung = { speed: 8, time: 1.5 }; say('POW!'); }
+    if (it.def.tickle && target.hp > 0) { // too busy giggling to hit you
+      lab.discover('tickle'); target.cooldown = Math.max(target.cooldown, 4);
+      say(['Hee hee hee! Stop it!', 'Not the feathers! Hahaha!', 'Oh no… I\'m… HAHAHA!'][Math.floor(Math.random()*3)]);
+    }
+    if (it.def.bangers) lab.discover('bangers');
   }
 }
 
@@ -1039,7 +1077,7 @@ office.paperStack(-1.28, .775, -2.98); office.paperStack(1.62, .775, -2.55); off
 office.jar(4.6, 11.0, 0x5cffb0); office.jar(-4.6, 10.7, 0xff5cc8); office.jar(-4.6, 5.0, 0x58c8ff);
 grab = createGrab({ V, clamp, rand, player, foes, camera, forward, clear, setPig, hurtPig, hurtPlayer: (...a) => hurtPlayer(...a), say: t => say(t), SFX, tone, spark,
   putDown: () => drop(), discover: id => lab.discover(id), impact: feel.impact, game: null });
-arms = createArms({ blast: (at, R) => office.blast(at, R),  scene, camera, V, clamp, rand, player, foes, world, lab, G, hand, keys, items, game: null, prop, tone, noise, SFX, spark, burst,
+arms = createArms({ blast: (at, R) => office.blast(at, R), debris, scene, camera, V, clamp, rand, player, foes, world, lab, G, hand, keys, items, game: null, prop, tone, noise, SFX, spark, burst,
   say: t => say(t), hurtPig, hurtPlayer: (...a) => hurtPlayer(...a), knockdown, setPig, touching, forward, clear, consume, hold, resetItem });
 
 // ---------- game state and interface ----------
@@ -1199,7 +1237,7 @@ function touchButtons(playing, catching, pressing, carrying, body, target) {
     grab: carrying ? 'Put down' : h && near && !pressing ? near : '', toss: !carrying && h && !plain ? 'Throw' : '', drop: !carrying && h ? 'Put back' : '' });
 }
 function separate() { // the two of them can't stand inside each other
-  const busy = f => [...SEATED, ...LIMP, 'getup', 'frozen', 'eat', 'climb'].includes(f.state);
+  const busy = f => [...SEATED, ...LIMP, 'getup', 'frozen', 'eat', 'climb', 'yawn'].includes(f.state);
   for (let i = 0; i < foes.length; i++) for (let j = i + 1; j < foes.length; j++) {
     const a = foes[i], b = foes[j];
     if (busy(a) || busy(b)) continue;
@@ -1214,7 +1252,7 @@ function update(dt) {
   game.time += dt;
   game.flash = Math.max(0, game.flash - dt*1.6); game.hitMark -= dt;
   if (game.msgT > 0 && (game.msgT -= dt) <= 0) $('msg').style.opacity = 0;
-  updatePlayer(dt); grab.update(dt); foes.forEach(f => updatePig(f, dt)); separate(); updateItems(dt); for (const it of items) if (it.jelly && it.obj.visible) it.jelly.update(dt, player.held === it); lab.update(dt); arms.update(dt); office.update(dt, game.time);
+  updatePlayer(dt); grab.update(dt); foes.forEach(f => updatePig(f, dt)); separate(); updateZeds(dt); updateItems(dt); for (const it of items) if (it.jelly && it.obj.visible) it.jelly.update(dt, player.held === it); lab.update(dt); arms.update(dt); office.update(dt, game.time);
   if (game.endT > 0 && (game.endT -= dt) <= 0) { document.exitPointerLock?.(); showPanel(game.mode); }
   hud();
 }

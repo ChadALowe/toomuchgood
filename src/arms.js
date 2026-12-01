@@ -13,6 +13,14 @@ export const TOOLS = {
   extinguisher: { label: 'Fire Extinguisher', mystery: 'red canister', how: 'hold click to spray' },
   umbrella: { label: 'Umbrella', mystery: 'rainy day thing', how: 'hold click to open and block' },
   magnet: { label: 'Giant Magnet', mystery: 'horseshoe thing', how: 'hold click to pull metal' },
+  slingshot: { label: 'Rubber Band Slingshot', how: 'hold click to stretch, release to fire' },
+  trombone: { label: 'Trombone', how: 'hold click to play · look up and down to change the note' },
+};
+// weapons you swing, found on the second rack
+export const NOVELTY_MELEE = {
+  tickler: { label: 'The Tickler', dmg: 2, knock: .1, time: .3, reach: 2.2, sound: 'slap', force: 1, tickle: true },
+  marrow: { label: 'Massive Marrow', dmg: 11, knock: .8, time: .7, reach: 2.3, sound: 'thud', force: 4.5 },
+  sausage: { label: 'String of Sausages', dmg: 7, knock: .45, time: .45, reach: 2.5, sound: 'slap', force: 2.8, bangers: true },
 };
 // how each of these flies. Anything not listed is an ordinary throwable and keeps its own numbers.
 const gadgetShot = kind => ({ dmg: 4, knock: .3, r: .15, sound: 'smash', speed: .95, misfire: kind });
@@ -31,6 +39,11 @@ export const THROWN = {
   extinguisher: { dmg: 8, knock: .8, r: .18, sound: 'clang', rocket: true },
   umbrella: { dmg: 14, knock: .85, r: .1, sound: 'thud', speed: 1.4, grav: .4, javelin: true },
   magnet: { dmg: 6, knock: .4, r: .15, sound: 'clang', magnet: true },
+  slingshot: { dmg: 3, knock: .2, r: .12, sound: 'thud', speed: 1.2 },
+  trombone: { dmg: 6, knock: .7, r: .2, sound: 'clang', bounce: .6 },
+  tickler: { dmg: 1, knock: .1, r: .12, sound: 'slap', speed: 1.2, grav: .5 },
+  marrow: { dmg: 13, knock: 1, r: .17, sound: 'thud', speed: .75 },
+  sausage: { dmg: 5, knock: .3, r: .14, sound: 'slap', speed: 1.1, grav: .6 },
 };
 const SOFT = { dmg: 0, knock: 0, r: .12, sound: 'thud', bounce: .3 }; // something that is just falling
 const METAL = ['pan', 'stapler', 'shrink_ray', 'freeze_ray', 'grav_gun', 'balloon_gun', 'leaf_blower', 'extinguisher'];
@@ -87,14 +100,93 @@ export function createArms(g) {
   // ----- the muzzle end of whatever you're holding -----
   const muzzle = () => camera.position.clone().add(V(.22, -.2, -.65).applyQuaternion(camera.quaternion));
 
+  // ----- rubber band slingshot -----
+  let draw = 0, toot = 0, creak = 0;
+  const bandsFlying = [], waves = [];
+  const bandGeo = new THREE.TorusGeometry(.035, .008, 6, 14), bandMat = new THREE.MeshStandardMaterial({ color: 0xff5a3c, roughness: .5 });
+  const stringMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: .6 }), pouchMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: .8 });
+  const TIPS = [V(-.075, .205, 0), V(.075, .205, 0)];
+  // the two bands and the pouch, drawn from the fork tips to wherever the pouch is pulled to
+  function drawBands(it, pull) {
+    if (!it.bands) {
+      const mk = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(.011, .011, 1), stringMat); m.castShadow = false; it.obj.add(m); return m; };
+      it.bands = [mk(), mk()]; it.pouch = new THREE.Mesh(new THREE.BoxGeometry(.05, .014, .04), pouchMat); it.obj.add(it.pouch);
+      it.ammo = new THREE.Mesh(bandGeo, bandMat); it.ammo.scale.setScalar(.6); it.obj.add(it.ammo);
+    }
+    const at = V(0, .19, .03 + .36*pull);
+    it.bands.forEach((m, i) => {
+      const d = at.clone().sub(TIPS[i]);
+      m.position.copy(TIPS[i]).addScaledVector(d, .5); m.scale.z = d.length(); m.quaternion.setFromUnitVectors(V(0, 0, 1), d.normalize());
+    });
+    it.pouch.position.copy(at); it.ammo.position.copy(at).add(V(0, .02, 0)); it.ammo.rotation.set(Math.PI/2, 0, 0); it.ammo.visible = pull > .08;
+  }
+  function shoot(power) {
+    const dir = g.forward().add(V(rand(-.012, .012), rand(.01, .04), rand(-.012, .012))).normalize();
+    const m = new THREE.Mesh(bandGeo, bandMat); m.position.copy(muzzle()); scene.add(m);
+    bandsFlying.push({ m, v: dir.multiplyScalar(11 + 15*power), power, life: 2.6, bounces: 0, spin: V(rand(-14, 14), rand(-14, 14), rand(-14, 14)) });
+    g.tone(1500, 260, .14, 'triangle', .16); g.noise(.05, 3500, .18); player.kick = .6;
+  }
+  function flyBands(dt) {
+    for (let i = bandsFlying.length - 1; i >= 0; i--) {
+      const b = bandsFlying[i]; b.life -= dt;
+      const steps = Math.ceil(b.v.length()*dt/.1), h = dt/steps; let dead = b.life <= 0;
+      for (let k = 0; k < steps && !dead; k++) {
+        const was = b.m.position.clone(); b.v.y -= 3.4*g.G.value*h; b.m.position.addScaledVector(b.v, h);
+        const found = g.touching(b.m.position, .13);
+        if (found && g.hurtPig(found.foe, (2 + 6*b.power)*(found.part === 'H' ? 1.5 : 1), .3 + .35*b.power, b.m.position.clone(), b.v, 2)) {
+          g.tone(1900, 700, .1, 'triangle', .16); g.spark(b.m.position.clone()); lab.discover('ping'); g.game.hitMark = .15; dead = true; break;
+        }
+        const probe = b.m.position.clone(); world.collidePoint(probe, was.clone(), .04);
+        if (probe.distanceTo(b.m.position) > .01) { // off a wall, the floor or furniture
+          const n = probe.sub(b.m.position).normalize(); b.m.position.copy(was);
+          b.v.reflect(n).multiplyScalar(.6); g.tone(1100, 900, .05, 'triangle', .08);
+          if (++b.bounces > 3 || b.v.length() < 1.5) dead = true;
+        }
+      }
+      b.m.rotation.x += b.spin.x*dt; b.m.rotation.y += b.spin.y*dt;
+      if (dead) { scene.remove(b.m); bandsFlying.splice(i, 1); }
+    }
+  }
+  // ----- trombone -----
+  function blast(it, dt) {
+    toot -= dt; if (toot > 0) return; toot = .42;
+    const eye = camera.position, dir = g.forward(), flat = V(dir.x, 0, dir.z).normalize();
+    const note = 196*Math.pow(2, clamp(player.pitch, -1, 1)*1.6);
+    g.tone(note, note*1.015, .38, 'sawtooth', .2); g.tone(note*2, note*2.02, .38, 'square', .05);
+    player.kick = .5;
+    for (let k = 0; k < 3; k++) { // rings of sound
+      const m = new THREE.Mesh(new THREE.TorusGeometry(.12 + k*.06, .012, 5, 24), new THREE.MeshBasicMaterial({ color: [0xffd23f, 0xff8a3c, 0xfff2a0][k], transparent: true, opacity: .8 }));
+      m.position.copy(muzzle()).addScaledVector(dir, k*.05); m.quaternion.setFromUnitVectors(V(0, 0, 1), dir); scene.add(m);
+      waves.push({ m, dir: dir.clone(), t: 0 });
+    }
+    for (const f of foes) {
+      if (!alive(f) || f.state === 'frozen') continue;
+      const d = f.pose.C.clone().sub(eye), L = d.length();
+      if (L > 5.5 || d.normalize().dot(dir) < .8 || !g.clear(eye, f.pose.C)) continue;
+      if (g.hurtPig(f, 3, .95, f.pose.C.clone(), flat.clone().setY(.4), 5.5)) lab.discover('toot');
+    }
+    for (const dbg of g.debris) dbg.v.addScaledVector(dir, 6);
+  }
+  function flyWaves(dt) {
+    for (let i = waves.length - 1; i >= 0; i--) {
+      const w = waves[i]; w.t += dt; w.m.position.addScaledVector(w.dir, 7*dt); w.m.scale.setScalar(1 + w.t*5); w.m.material.opacity = Math.max(0, .8 - w.t*1.5);
+      if (w.t > .55) { scene.remove(w.m); waves.splice(i, 1); }
+    }
+  }
+
   // ----- using the new tools -----
   function press(it) {
     lab.markTried(it.type);
     using = it;
     if (it.type === 'bowling_ball') { using = null; if (player.charge < 0) { player.charge = 0; player.chargeKind = 'roll'; } }
     if (it.type === 'umbrella') { showCanopy(it, true); g.noise(.12, 1500, .25); }
+    if (it.type === 'slingshot') draw = 0;
+    if (it.type === 'trombone') toot = 0;
   }
-  function release() {
+  // fire is true when you let go of the button on purpose (not when something takes the weapon away)
+  function release(fire = false) {
+    if (using?.type === 'slingshot' && fire && draw > .12) shoot(draw);
+    if (using?.type === 'slingshot') draw = 0;
     if (!using) return;
     if (using.type === 'umbrella') showCanopy(using, false);
     if (using.type === 'magnet') for (const it of g.items) if (it.state === 'pulled' && it.pulledBy === 'hand') drop(it, V(0, 0, 0));
@@ -438,6 +530,14 @@ export function createArms(g) {
         if (g.clear(player.pos, spot)) addPatch(spot.x + rand(-.2, .2), spot.z + rand(-.2, .2));
       }
     }
+    if (using?.type === 'slingshot') {
+      const was = draw; draw = Math.min(1, draw + dt/.6);
+      if (draw < 1 && (creak -= dt) <= 0) { creak = .11; g.tone(160 + draw*420, 180 + draw*420, .09, 'sawtooth', .04); }
+      if (was < 1 && draw >= 1) g.tone(700, 700, .05, 'square', .05);
+    }
+    for (const it of g.items) if (it.type === 'slingshot' && it.obj.visible) { it.pull = (it.pull ?? 0) + ((using === it ? draw : 0) - (it.pull ?? 0))*Math.min(1, dt*(using === it ? 18 : 40)); drawBands(it, it.pull); }
+    if (using?.type === 'trombone') blast(using, dt);
+    flyBands(dt); flyWaves(dt);
     if (using?.type === 'magnet') {
       const dir = g.forward();
       if ((puff -= dt) <= 0) { puff = .16; g.tone(110, 150, .16, 'sawtooth', .07); }
@@ -512,6 +612,7 @@ export function createArms(g) {
   function reset() {
     release();
     live = []; fields = [];
+    for (const b of bandsFlying) scene.remove(b.m); bandsFlying.length = 0; for (const w of waves) scene.remove(w.m); waves.length = 0;
     for (const q of patches) scene.remove(q.group); patches = [];
     for (const q of puffs) scene.remove(q.m); puffs = [];
     for (const it of g.items) { if (it.canopy) showCanopy(it, false); it.pulledBy = null; it.cling = null; }

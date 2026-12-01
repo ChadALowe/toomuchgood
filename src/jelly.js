@@ -1,25 +1,39 @@
-// The jelly stick: a rigid grip with a chain of links that bend on springs.
+// The springy weapons (the jelly stick and the string of sausages): a rigid grip with a chain of links that bend on springs.
 // Each link is pulled by how the stick is being moved, so swings whip, stops wobble and it sags a little under gravity.
 import * as THREE from 'three';
 
-const LINKS = 7, LEN = .10, START = .10;       // link length and where the first joint sits, in the stick's own units
-const STIFF = 560, DAMP = 6.2;                // spring strength and damping (about 3.5 wobbles a second, bouncy but not endless)
-const PUSH = 1.7;                             // how strongly motion bends the stick
-const SAG = .55;                              // how much of gravity it feels
-const LIMIT = .20;                            // most any one joint can bend, in radians
-const MAX_ACC = 60;                           // cap on the accelerations used, so a camera snap can't tie it in a knot
-// pure black and glossy
-const shiny = new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: .14, metalness: 0, clearcoat: 1, clearcoatRoughness: .08 });
+const START = .10;                              // where the first joint sits, in the stick's own units
+const MAX_ACC = 60;                             // cap on the accelerations used, so a camera snap can't tie it in a knot
+// Each kind of springy weapon: how long, how stiff, and how it's shaped.
+//   STIFF/DAMP: spring strength and damping, PUSH: how strongly motion bends it, LIMIT: most any one joint can bend (radians)
+const KINDS = {
+  jelly: { LINKS: 7, LEN: .10, STIFF: 560, DAMP: 6.2, PUSH: 1.7, SAG: .55, LIMIT: .20,
+    // pure black and glossy, with a wide dome on the end
+    material: new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: .14, metalness: 0, clearcoat: 1, clearcoatRoughness: .08 }),
+    profile(len) {
+      const R0 = .031, R1 = .042, RH = .068, DOME = .055, LIP = .03, TOP = START + len, yb = TOP - DOME - LIP, body = 35, rings = [[START - .03, R0]];
+      for (let i = 0; i <= body; i++) rings.push([START + (yb - START)*i/body, R0 + (R1 - R0)*i/body]);
+      for (let k = 1; k <= 5; k++) { const t = k/5; rings.push([yb + LIP*t, R1 + (RH - R1)*Math.sin(t*Math.PI/2)]); } // the head flares out from the stick
+      for (let k = 1; k <= 8; k++) { const t = k/8*Math.PI/2; rings.push([TOP - DOME + DOME*Math.sin(t), Math.max(RH*Math.cos(t), .0005)]); } // then a dome on top
+      return rings;
+    } },
+  // a string of sausages: pinched at every joint, floppier than the stick, closed off at the end
+  sausage: { LINKS: 8, LEN: .115, STIFF: 330, DAMP: 4.6, PUSH: 2.5, SAG: .8, LIMIT: .36,
+    material: new THREE.MeshStandardMaterial({ color: 0xc65b4b, roughness: .38, metalness: 0 }),
+    profile(len) {
+      const R = .052, rings = [[START - .03, .03]], per = 14, n = Math.round(len/.115);
+      for (let i = 0; i < n*per; i++) {
+        const u = (i + .5)/per % 1, last = i >= (n - 1)*per, r = R*(.55 + .45*Math.pow(Math.sin(Math.PI*u), .5));
+        rings.push([START + (i + .5)/per*.115, last && u > .5 ? R*Math.pow(Math.sin(Math.PI*u), .5)*(1 - (u - .5)*.2) : r]);
+      }
+      rings.push([START + len, .001]);
+      return rings;
+    } },
+};
 
 // One continuous tube, skinned to the joints so it bends smoothly instead of looking like separate beads.
-function buildTube() {
-  const SIDES = 20, TOP = START + LINKS*LEN, R0 = .031, R1 = .042, RH = .068, DOME = .055, LIP = .03;
-  const rings = []; // [height, radius]
-  const yb = TOP - DOME - LIP, body = LINKS*5;
-  rings.push([START - .03, R0]);
-  for (let i = 0; i <= body; i++) rings.push([START + (yb - START)*i/body, R0 + (R1 - R0)*i/body]);
-  for (let k = 1; k <= 5; k++) { const t = k/5; rings.push([yb + LIP*t, R1 + (RH - R1)*Math.sin(t*Math.PI/2)]); } // the head flares out from the stick
-  for (let k = 1; k <= 8; k++) { const t = k/8*Math.PI/2; rings.push([TOP - DOME + DOME*Math.sin(t), Math.max(RH*Math.cos(t), .0005)]); } // then a dome on top
+function buildTube(K) {
+  const SIDES = 20, LINKS = K.LINKS, LEN = K.LEN, rings = K.profile(LINKS*LEN);
   const pos = [], idx = [], si = [], sw = [];
   rings.forEach(([y, r]) => {
     const u = (y - START)/LEN;                         // 0 at the first joint, LINKS - 1 at the last
@@ -43,7 +57,8 @@ function buildTube() {
 const clamp01 = x => Math.min(Math.max(x, 0), 1);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function createJelly(obj, protos, camera) {
+export function createJelly(obj, protos, camera, kind = 'jelly') {
+  const K = KINDS[kind], { LINKS, LEN, STIFF, DAMP, PUSH, SAG, LIMIT } = K;
   const joints = [];                          // joints[i].node is a bone; its parent is the previous bone
   const rig = new THREE.Group(), bones = [];
   for (let i = 0; i < LINKS; i++) {
@@ -51,7 +66,7 @@ export function createJelly(obj, protos, camera) {
     (i ? bones[i - 1] : rig).add(bone); bones.push(bone);
     joints.push({ node: bone, ax: 0, az: 0, vx: 0, vz: 0, p: V(), v: V(), ready: false });
   }
-  const tube = new THREE.SkinnedMesh(buildTube(), shiny);
+  const tube = new THREE.SkinnedMesh(buildTube(K), K.material);
   tube.castShadow = tube.receiveShadow = true; tube.frustumCulled = false;
   rig.add(tube); rig.updateMatrixWorld(true);
   tube.bind(new THREE.Skeleton(bones));
